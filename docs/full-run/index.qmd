@@ -12,6 +12,7 @@ Use it for a migration test on the DSP test server and for the final migration.
    The snapshot contains the private items. The Omeka keys in `.env` can miss private items.
 2. Set `INGEST_TIMEOUT="3600"` in `.env`. Some files have several GB.
 3. Do a dry run. Check the log for errors before you continue.
+   Until DSP supports GIF, expect one preflight error for each GIF media. See [GIF files](#gif-files).
 
    ```bash
    uv run omeka2dsp sync --snapshot SNAPSHOT_DIR --dry-run --log-file 1-dry-run.log
@@ -70,9 +71,15 @@ DSP cannot ingest GIF files yet (DaSCH, 2026-12-02). Issue [#49](https://github.
 Preflight stops each media with the format `image/gif` or a `.gif` file name. It logs `DSP cannot ingest GIF yet (#49)`.
 The sync does not download the file and creates no record. A dry run shows the same error.
 A GIF placeholder still gets metadata only.
-The GIF keeps the class `Image`. When DSP supports GIF, remove the check. The sync then creates the record. No `--recreate` is necessary.
+The GIF keeps the class `Image`. When DSP supports GIF, make two changes:
 
-The snapshot of 2026-11-30 has one GIF: `m-kirche-18_1`. It is public and animated, with 4 frames, infinite loop and transparency.
+1. Remove the `is_gif` check in `preflight()`.
+2. Add `gif` to `FILE_EXTENSIONS["Image"]` in `src/omeka2dsp/media.py`.
+
+The next sync then creates the record. No `--recreate` is necessary.
+
+The snapshot of 2026-11-30 has one GIF: `m-kirche-18_1` (SHA-256 `491311ab3c607a347df41526fe3b67cb11f8d1b46d703d5bc6842ba934ae447c`).
+It is public and animated, with 4 frames, infinite loop and transparency.
 Do not convert it to a single frame.
 
 Open items:
