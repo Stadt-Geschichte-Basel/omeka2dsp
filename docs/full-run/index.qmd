@@ -56,13 +56,30 @@ Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) track
 | `Cannot convert text encoding from 'UCS-2LE'` | query          | The EXIF comment uses an encoding that Sipi rejects.  | 3                   |
 | `No valid IPTC data!`                        | ingest         | The IPTC metadata of the file is broken.              | 3                   |
 | `Kakadu exception`                           | convert        | Sipi could not write the JPEG 2000 file.              | 1                   |
-| `Invalid value for: path parameter filename` | ingest         | The ingest service does not accept the file name. Seen with a GIF file. | 1   |
+| `Invalid value for: path parameter filename` | ingest         | The ingest service does not accept the file name. Seen with a GIF file. Since #49, preflight stops GIF files. | 1   |
 
 DSP also rejects some values in the metadata:
 
 | Log text      | Meaning                                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------------------------------- |
 | `URI invalid` | DSP rejects a URI with a second URL in its path, for example a `web.archive.org` link. The record is not created. |
+
+## GIF files
+
+DSP cannot ingest GIF files yet (DaSCH, 2026-12-02). Issue [#49](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/49) tracks this.
+Preflight stops each media with the format `image/gif` or a `.gif` file name. It logs `DSP cannot ingest GIF yet (#49)`.
+The sync does not download the file and creates no record. A dry run shows the same error.
+A GIF placeholder still gets metadata only.
+The GIF keeps the class `Image`. When DSP supports GIF, remove the check. The sync then creates the record. No `--recreate` is necessary.
+
+The snapshot of 2026-11-30 has one GIF: `m-kirche-18_1`. It is public and animated, with 4 frames, infinite loop and transparency.
+Do not convert it to a single frame.
+
+Open items:
+
+- DaSCH confirms native GIF support and the storage of the original bytes.
+- SGB and DaSCH agree on an access copy for animations, if native support does not arrive in time.
+- The byte-identical GIF gets a durable preservation location with its SHA-256 and source identifier.
 
 ## IPTC repair before the ingest
 

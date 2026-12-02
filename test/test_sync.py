@@ -4,7 +4,7 @@ import hashlib
 import json
 import logging
 import struct
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import pytest
@@ -429,6 +429,27 @@ def test_private_item_does_not_restrict_public_media(preflight_ok):
     sync.sync_item(context(dsp), item, lambda _: [CSV])
     file_value = dsp.bodies[-1]["knora-api:hasTextFileValue"]
     assert "knora-api:hasPermissions" not in file_value
+
+
+GIF = OmekaRecord.parse(
+    {
+        "o:id": 6,
+        "dcterms:identifier": [{"@value": "m1"}],
+        "dcterms:format": [{"@value": "image/gif"}],
+        "o:original_url": "https://omeka.test.com/files/m1.gif",
+    }
+)
+GIF_ONTOLOGY = {"@graph": [{"@id": "SGB:Image", "@type": "owl:Class"}]}
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_gif_is_reported_and_not_transferred(caplog, dry_run):
+    """Issue #49: no download, no ingest, no create. The real preflight runs."""
+    dsp = FakeDsp(SETTINGS, requests.Session())
+    ctx = replace(context(dsp, dry_run=dry_run), ontology=GIF_ONTOLOGY)
+    sync.sync_media(ctx, GIF, "parent")
+    assert dsp.calls == []
+    assert "m1: preflight: file 'm1.gif': DSP cannot ingest GIF yet" in caplog.text
 
 
 def test_dry_run_writes_nothing(preflight_ok):

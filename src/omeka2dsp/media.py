@@ -36,7 +36,7 @@ FILE_VALUES = {
 
 # File extensions that DSP accepts for each class with a file.
 FILE_EXTENSIONS = {
-    "Image": frozenset({"tif", "tiff", "jpg", "jpeg", "jp2", "png", "gif"}),
+    "Image": frozenset({"tif", "tiff", "jpg", "jpeg", "jp2", "png"}),
     "Document": frozenset({"pdf"}),
     "Text": frozenset({"csv", "txt", "md", "json"}),
 }
@@ -61,6 +61,15 @@ def media_format(record: OmekaRecord) -> str:
 
 def format_class(media_type: str) -> str | None:
     return FORMAT_CLASSES.get(media_type)
+
+
+def is_gif(record: OmekaRecord) -> bool:
+    """DSP cannot ingest GIF yet (issue #49).
+
+    A GIF keeps the class Image. Thus native support later needs no new resource.
+    """
+    name = ingest_filename(record.original_url or "").lower()
+    return media_format(record).lower() == "image/gif" or name.endswith(".gif")
 
 
 def is_placeholder(record: OmekaRecord) -> bool:

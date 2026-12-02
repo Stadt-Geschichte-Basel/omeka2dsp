@@ -155,3 +155,27 @@ def test_preflight_reports_file_that_does_not_fit_class():
     ]
     ok = OmekaRecord(original_url="https://x.test/files/original/a.JPG")
     assert preflight(payload, ok, ONTOLOGY, "SGB:") == []
+
+
+GIF_PROBLEM = (
+    "file 'a.gif': DSP cannot ingest GIF yet (#49); "
+    "not synced, the original stays in Omeka"
+)
+
+
+def test_preflight_reports_gif_by_extension_or_format():
+    """DSP cannot ingest GIF yet (issue #49). The report says so explicitly."""
+    payload = {"@type": "SGB:Image", "SGB:hasTitle": text()}
+    by_name = OmekaRecord(original_url="https://x.test/files/original/a.GIF")
+    assert preflight(payload, by_name, ONTOLOGY, "SGB:") == [
+        GIF_PROBLEM.replace("a.gif", "a.GIF")
+    ]
+    by_format = OmekaRecord.parse(
+        {
+            "dcterms:format": [{"@value": "image/gif"}],
+            "o:original_url": "https://x.test/files/original/a.gif",
+            "o:is_public": False,
+        }
+    )
+    assert by_format.private
+    assert preflight(payload, by_format, ONTOLOGY, "SGB:") == [GIF_PROBLEM]
