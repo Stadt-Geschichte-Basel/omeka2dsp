@@ -64,5 +64,23 @@ DSP also rejects some values in the metadata:
 | ------------- | --------------------------------------------------------------------------------------------------------------- |
 | `URI invalid` | DSP rejects a URI with a second URL in its path, for example a `web.archive.org` link. The record is not created. |
 
+## IPTC repair before the ingest
+
+Sipi reads the IPTC tag of a TIFF file with libtiff, which declares the tag as LONG.
+In a big-endian TIFF, libtiff then swaps the payload and Exiv2 fails with `No valid IPTC data!`.
+Before each ingest, `src/omeka2dsp/iptc.py` checks the IPTC-NAA tag (0x83bb) in the first IFD of a classic TIFF file.
+It repairs two cases.
+
+1. The tag has the type LONG in a big-endian file and holds IPTC records. The sync changes the type to UNDEFINED and the count to the byte size.
+2. The tag holds Photoshop data (`8BIM`). The sync moves it to the Photoshop tag (0x8649), only if that tag is free and the IFD stays sorted.
+
+For any other content of the tag, the sync logs an error and does not upload the file. Fix such a file by hand.
+A valid file stays byte-identical. The source file in Omeka stays unchanged.
+The check of `o:sha256` uses the original file. The log of a repaired file shows the original SHA-256, the upload SHA-256, the version, and the internal file name.
+ExifTool rewrites the file but keeps the type LONG, so Sipi still fails. Thus the sync does not use it.
+A dry run does not download or inspect files. It cannot find a file with a broken IPTC tag.
+
+Open item: the unmodified originals need a durable preservation location before Omeka is decommissioned.
+
 When the file ingest works and the create fails, the log shows "file ... is ingested but has no resource on DSP".
 Ask DaSCH to remove this file.
