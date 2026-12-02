@@ -431,6 +431,32 @@ def test_private_item_does_not_restrict_public_media(preflight_ok):
     assert "knora-api:hasPermissions" not in file_value
 
 
+GIF = OmekaRecord.parse(
+    {
+        "o:id": 6,
+        "dcterms:identifier": [{"@value": "m1"}],
+        "dcterms:format": [{"@value": "image/gif"}],
+        "o:original_url": "https://omeka.test.com/files/m1.gif",
+    }
+)
+
+
+@pytest.mark.parametrize("private", [False, True])
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_gif_gets_metadata_only(preflight_ok, caplog, dry_run, private):
+    """Issue #49: no download and no ingest. A warning, not an error."""
+    dsp = FakeDsp(SETTINGS, requests.Session())
+    gif = GIF.model_copy(update={"private": private})
+    sync.sync_media(context(dsp, dry_run=dry_run), gif, "parent")
+    assert dsp.calls == ([] if dry_run else ["create"])
+    if not dry_run:
+        assert dsp.bodies[0]["@type"] == "SGB:ResourceWithoutMedia"
+        assert "knora-api:hasStillImageFileValue" not in dsp.bodies[0]
+    assert "m1: DSP does not support GIF (#49) -> metadata only" in caplog.text
+    assert "restricted permissions" not in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
 def test_dry_run_writes_nothing(preflight_ok):
     dsp = FakeDsp(SETTINGS, requests.Session(), found={("SGB:Parent", "abb1"): "iri"})
     resource = {"@id": "iri", "@type": "SGB:Parent", "SGB:hasSubjectList": {"@id": "s"}}

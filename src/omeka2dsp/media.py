@@ -11,9 +11,7 @@ WITHOUT_MEDIA = "ResourceWithoutMedia"
 # DSP stores these formats in SIPI. DSP v40 rejects text/csv as a
 # DocumentFileValue, so text and data files go to the Text class.
 FORMAT_CLASSES = {
-    **dict.fromkeys(
-        ("image/tiff", "image/jpg", "image/jpeg", "image/png", "image/gif"), "Image"
-    ),
+    **dict.fromkeys(("image/tiff", "image/jpg", "image/jpeg", "image/png"), "Image"),
     "application/pdf": "Document",
     **dict.fromkeys(
         (
@@ -36,7 +34,7 @@ FILE_VALUES = {
 
 # File extensions that DSP accepts for each class with a file.
 FILE_EXTENSIONS = {
-    "Image": frozenset({"tif", "tiff", "jpg", "jpeg", "jp2", "png", "gif"}),
+    "Image": frozenset({"tif", "tiff", "jpg", "jpeg", "jp2", "png"}),
     "Document": frozenset({"pdf"}),
     "Text": frozenset({"csv", "txt", "md", "json"}),
 }
@@ -63,6 +61,12 @@ def format_class(media_type: str) -> str | None:
     return FORMAT_CLASSES.get(media_type)
 
 
+def is_gif(record: OmekaRecord) -> bool:
+    """DSP does not support GIF (issue #49). A GIF gets metadata only."""
+    name = ingest_filename(record.original_url or "").lower()
+    return media_format(record).lower() == "image/gif" or name.endswith(".gif")
+
+
 def is_placeholder(record: OmekaRecord) -> bool:
     """The checksum or the marker in o:source or o:filename (as on the website)."""
     names = f"{record.source} {record.filename}".lower()
@@ -75,8 +79,8 @@ def is_placeholder_file(content: bytes) -> bool:
 
 
 def media_class(record: OmekaRecord) -> str:
-    """A placeholder gets metadata only. A private real file keeps its class."""
-    if is_placeholder(record):
+    """A placeholder or a GIF gets metadata only. A private real file keeps its class."""
+    if is_placeholder(record) or is_gif(record):
         return WITHOUT_MEDIA
     return format_class(media_format(record)) or WITHOUT_MEDIA
 

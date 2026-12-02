@@ -24,12 +24,14 @@ Each media record links to its `Parent` with `linkToParentObject`.
 | Class                  | DSP superclass             | Content                                                  |
 | ---------------------- | -------------------------- | -------------------------------------------------------- |
 | `Parent`               | `Resource`                 | An Omeka item. It holds the media records.               |
-| `Image`                | `StillImageRepresentation` | An image file: TIFF, JPEG, PNG, or GIF.                  |
+| `Image`                | `StillImageRepresentation` | An image file: TIFF, JPEG, or PNG.                       |
 | `Document`             | `DocumentRepresentation`   | A PDF file.                                              |
 | `Text`                 | `TextRepresentation`       | A text or data file: CSV, TXT, Markdown, JSON, or GeoJSON. |
-| `ResourceWithoutMedia` | `Resource`                 | Metadata only: a placeholder or an unknown format. |
+| `ResourceWithoutMedia` | `Resource`                 | Metadata only: a placeholder, a GIF, or an unknown format. |
 
 DSP v40 does not accept CSV as a document file. Thus text and data files go to `Text`, which keeps the file unchanged.
+
+DSP does not support GIF files. A GIF gets metadata only, and the original stays in Omeka. See [Full run](../full-run/index.qmd#gif-files).
 
 ## Lists
 

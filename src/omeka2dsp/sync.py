@@ -25,6 +25,7 @@ from omeka2dsp.media import (
     FILE_VALUES,
     format_class,
     ingest_filename,
+    is_gif,
     is_placeholder,
     is_placeholder_file,
     media_class,
@@ -388,6 +389,11 @@ def sync_media(context: Context, media: OmekaRecord, parent_iri: str | None) -> 
     wanted_class = media_class(media)
     if is_placeholder(media):
         log.info(f"{label}: placeholder -> metadata only")
+    elif is_gif(media):
+        log.warning(
+            f"{label}: DSP does not support GIF (#49) -> metadata only; "
+            "the original stays in Omeka"
+        )
     elif media.private:
         log.info(f"{label}: private media -> file with restricted permissions")
     elif format_class(media_format(media)) is None:

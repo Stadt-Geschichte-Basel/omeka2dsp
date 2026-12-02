@@ -2,6 +2,7 @@ from omeka2dsp.media import (
     PLACEHOLDER_SHA256,
     format_class,
     ingest_filename,
+    is_gif,
     is_placeholder,
     is_placeholder_file,
     media_class,
@@ -51,6 +52,20 @@ def test_private_placeholder_gets_metadata_only():
 
 def test_placeholder_bytes_are_detected():
     assert not is_placeholder_file(b"real image")
+
+
+def test_gif_gets_metadata_only():
+    """DSP does not support GIF (issue #49). Detect it by format or file name."""
+    by_format = OmekaRecord.parse(
+        {"dcterms:format": [{"@value": "image/gif"}], "o:is_public": False}
+    )
+    by_name = OmekaRecord.parse(
+        {**REAL, "o:original_url": "https://omeka/files/original/b.GIF"}
+    )
+    for gif in (by_format, by_name):
+        assert is_gif(gif) and media_class(gif) == "ResourceWithoutMedia"
+    assert format_class("image/gif") is None
+    assert not is_gif(OmekaRecord.parse(REAL))
 
 
 def test_ingest_filename():

@@ -155,3 +155,12 @@ def test_preflight_reports_file_that_does_not_fit_class():
     ]
     ok = OmekaRecord(original_url="https://x.test/files/original/a.JPG")
     assert preflight(payload, ok, ONTOLOGY, "SGB:") == []
+
+
+def test_preflight_rejects_gif_file_under_image():
+    """DSP does not support GIF (issue #49). A GIF must not reach Image."""
+    record = OmekaRecord(original_url="https://x.test/files/original/a.gif")
+    payload = {"@type": "SGB:Image", "SGB:hasTitle": text()}
+    assert preflight(payload, record, ONTOLOGY, "SGB:") == [
+        "file 'a.gif' does not fit class Image"
+    ]

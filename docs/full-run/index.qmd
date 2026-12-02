@@ -12,7 +12,6 @@ Use it for a migration test on the DSP test server and for the final migration.
    The snapshot contains the private items. The Omeka keys in `.env` can miss private items.
 2. Set `INGEST_TIMEOUT="3600"` in `.env`. Some files have several GB.
 3. Do a dry run. Check the log for errors before you continue.
-
    ```bash
    uv run omeka2dsp sync --snapshot SNAPSHOT_DIR --dry-run --log-file 1-dry-run.log
    ```
@@ -56,13 +55,37 @@ Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) track
 | `Cannot convert text encoding from 'UCS-2LE'` | query          | The EXIF comment uses an encoding that Sipi rejects.  | 3                   |
 | `No valid IPTC data!`                        | ingest         | The IPTC metadata of the file is broken.              | 3                   |
 | `Kakadu exception`                           | convert        | Sipi could not write the JPEG 2000 file.              | 1                   |
-| `Invalid value for: path parameter filename` | ingest         | The ingest service does not accept the file name. Seen with a GIF file. | 1   |
+| `Invalid value for: path parameter filename` | ingest         | The ingest service does not accept the file name. Seen with a GIF file. Since #49, GIF files get metadata only. | 1   |
 
 DSP also rejects some values in the metadata:
 
 | Log text      | Meaning                                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------------------------------- |
 | `URI invalid` | DSP rejects a URI with a second URL in its path, for example a `web.archive.org` link. The record is not created. |
+
+## GIF files
+
+DSP does not support GIF files (DaSCH, 2026-12-02). Issue [#49](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/49) tracks this.
+A media with the format `image/gif` or a `.gif` file name gets metadata only: a `ResourceWithoutMedia`.
+The sync logs the warning `DSP does not support GIF (#49) -> metadata only`. It does not download or upload the file.
+The format list value `image/gif` stays on the DSP record. Thus the record shows the source format.
+A private GIF follows the same rule. A second run logs no changes.
+
+The snapshot of 2026-11-30 has one GIF: `m-kirche-18_1` (Omeka media 14108, item `ds-kirche-18`).
+Its SHA-256 is `491311ab3c607a347df41526fe3b67cb11f8d1b46d703d5bc6842ba934ae447c`.
+It is public and animated: 4 frames of 750 ms, infinite loop, transparency.
+Do not convert it to a single frame.
+
+If DSP supports GIF later:
+
+1. In `src/omeka2dsp/media.py`, map `image/gif` to `Image` and add `gif` to `FILE_EXTENSIONS["Image"]`.
+2. Remove `is_gif()` from `media.py` and its callers in `media_class()` and `sync_media()`. Remove the GIF tests.
+3. Run `sync --recreate m-kirche-18_1`. Without `--recreate`, the sync warns about the class difference and changes only the values.
+
+Open items:
+
+- The byte-identical GIF needs a durable preservation location with its SHA-256 and source identifier.
+- SGB and DaSCH agree on an access copy for the animation.
 
 ## IPTC repair before the ingest
 
