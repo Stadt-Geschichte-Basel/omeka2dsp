@@ -1,6 +1,7 @@
 """Connect the parts: sync one item, then its media."""
 
 import dataclasses
+import hashlib
 import logging
 import random
 import tempfile
@@ -9,6 +10,7 @@ import time
 from collections.abc import Callable, Mapping
 from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ from omeka_s_client import OmekaClient, OmekaError
 from omeka2dsp import omeka, payload
 from omeka2dsp.dsp import Dsp, DspError, JsonLd, retry_session
 from omeka2dsp.fields import MEDIA, PARENT, Project
+from omeka2dsp.iptc import IptcError, repair
 from omeka2dsp.media import (
     FILE_VALUES,
     format_class,
@@ -348,12 +351,24 @@ def _ingest(context: Context, label: str, media: OmekaRecord) -> str | None:
             # An error or login page must never become a private original.
             log.error(f"{label}: downloaded file does not match o:sha256; not uploaded")
             return None
+        try:
+            upload, change = repair(content)
+        except IptcError as error:
+            log.error(f"{label}: {error}; not uploaded")
+            return None
         started = time.monotonic()
-        filename = context.dsp.ingest(name, content)
+        filename = context.dsp.ingest(name, upload)
         log.info(
             f"{label}: ingested as {filename} ({_megabytes(size)} MB, "
             f"download {download_s:.1f} s, ingest {time.monotonic() - started:.1f} s)"
         )
+        if change:
+            log.info(
+                f"{label}: repaired before upload: {change}; "
+                f"original SHA-256 {downloaded.sha256}, "
+                f"upload SHA-256 {hashlib.sha256(upload).hexdigest()}, "
+                f"omeka2dsp {version('omeka2dsp')}, file {filename}"
+            )
         return filename
     except (OmekaError, OSError, requests.RequestException, DspError) as error:
         shown = f"{_megabytes(size)} MB" if size is not None else "size unknown"

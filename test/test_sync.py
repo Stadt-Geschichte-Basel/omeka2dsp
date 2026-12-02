@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import logging
+import struct
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -46,6 +48,7 @@ class FakeDsp(Dsp):
     resources: dict[str, Any] = field(default_factory=dict)
     bodies: list[dict] = field(default_factory=list)
     permission_bodies: list[dict] = field(default_factory=list)
+    uploads: list[bytes] = field(default_factory=list)
 
     def _call(self, name: str) -> None:
         self.calls.append(name)
@@ -77,6 +80,7 @@ class FakeDsp(Dsp):
 
     def ingest(self, filename, content):
         self._call("ingest")
+        self.uploads.append(content)
         return "internal.csv"
 
 
@@ -178,6 +182,56 @@ def test_file_with_matching_sha256_is_ingested(preflight_ok):
     dsp = FakeDsp(SETTINGS, requests.Session())
     sync.sync_media(context(dsp), CSV.model_copy(update={"sha256": digest}), "parent")
     assert dsp.calls == ["download", "ingest", "create"]
+
+
+def mm_tiff(payload: bytes) -> bytes:
+    """A big-endian TIFF with an IPTC-NAA entry of type LONG, or a bad payload."""
+    entry = struct.pack(">HHII", 0x83BB, 4, len(payload) // 4, 26)
+    return b"MM\x00*" + struct.pack(">IH", 8, 1) + entry + bytes(4) + payload
+
+
+BAD_IPTC = mm_tiff(b"garbage!")
+GOOD_IPTC = mm_tiff(b"\x1c\x02\x00\x00\x02\x00\x02\x00")
+
+
+def test_sha256_is_checked_on_the_original_before_repair(preflight_ok, caplog):
+    digest = hashlib.sha256(b"other").hexdigest()
+    dsp = FakeDsp(SETTINGS, requests.Session(), file=GOOD_IPTC)
+    sync.sync_media(context(dsp), CSV.model_copy(update={"sha256": digest}), "parent")
+    assert dsp.calls == ["download"]
+    assert "does not match o:sha256" in caplog.text
+
+
+def test_unrepairable_iptc_is_not_ingested(preflight_ok, caplog):
+    dsp = FakeDsp(SETTINGS, requests.Session(), file=BAD_IPTC)
+    sync.sync_media(context(dsp), CSV, "parent")
+    assert dsp.calls == ["download"]
+    assert "m1: IPTC-NAA tag holds no IPTC records" in caplog.text
+    assert "not uploaded" in caplog.text
+
+
+def test_repairable_file_is_ingested_patched(preflight_ok, caplog):
+    caplog.set_level(logging.INFO)
+    dsp = FakeDsp(SETTINGS, requests.Session(), file=GOOD_IPTC)
+    sync.sync_media(context(dsp), CSV, "parent")
+    assert dsp.calls == ["download", "ingest", "create"]
+    assert dsp.uploads != [GOOD_IPTC] and len(dsp.uploads[0]) == len(GOOD_IPTC)
+    assert hashlib.sha256(GOOD_IPTC).hexdigest() in caplog.text
+    assert hashlib.sha256(dsp.uploads[0]).hexdigest() in caplog.text
+    assert "internal.csv" in caplog.text
+
+
+def test_valid_file_is_ingested_unchanged(preflight_ok):
+    dsp = FakeDsp(SETTINGS, requests.Session())
+    sync.sync_media(context(dsp), CSV, "parent")
+    assert dsp.uploads == [b"a,b"]
+
+
+def test_recreate_keeps_old_record_when_repair_fails(preflight_ok):
+    """Safety rule 3."""
+    dsp = in_wrong_class(file=BAD_IPTC)
+    sync.sync_media(context(dsp, recreate=frozenset({"m1"})), CSV, "parent")
+    assert dsp.calls == ["download"]
 
 
 def test_file_above_max_ingest_bytes_is_not_ingested(preflight_ok, caplog):
