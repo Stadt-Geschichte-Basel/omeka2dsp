@@ -79,7 +79,7 @@ Do not convert it to a single frame.
 If DSP supports GIF later:
 
 1. In `src/omeka2dsp/media.py`, map `image/gif` to `Image` and add `gif` to `FILE_EXTENSIONS["Image"]`.
-2. Remove the `is_gif` check in `media_class()`.
+2. Remove `is_gif()` from `media.py` and its callers in `media_class()` and `sync_media()`. Remove the GIF tests.
 3. Run `sync --recreate m-kirche-18_1`. Without `--recreate`, the sync warns about the class difference and changes only the values.
 
 Open items:
