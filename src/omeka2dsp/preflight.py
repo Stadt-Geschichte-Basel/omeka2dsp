@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from omeka2dsp.fields import FIELDS, Kind, fields_for
-from omeka2dsp.media import FILE_EXTENSIONS, FILE_VALUES, ingest_filename, is_gif
+from omeka2dsp.media import FILE_EXTENSIONS, FILE_VALUES, ingest_filename
 from omeka2dsp.values import OmekaRecord, wanted
 
 # Omeka term -> DSP list property. A source value without a payload value
@@ -107,12 +107,7 @@ def preflight(
             for bad in wanted(field, record, []).unresolved:
                 problems.append(f"{prefix}{field.prop}: invalid URI '{bad}'")
     name = ingest_filename(record.original_url or "")
-    if local in FILE_VALUES and is_gif(record):
-        problems.append(
-            f"file '{name}': DSP cannot ingest GIF yet (#49); "
-            "not synced, the original stays in Omeka"
-        )
-    elif local in FILE_VALUES and name:
+    if local in FILE_VALUES and name:
         extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
         if extension not in FILE_EXTENSIONS[local]:
             problems.append(f"file '{name}' does not fit class {local}")

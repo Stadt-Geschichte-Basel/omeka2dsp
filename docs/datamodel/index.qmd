@@ -27,11 +27,11 @@ Each media record links to its `Parent` with `linkToParentObject`.
 | `Image`                | `StillImageRepresentation` | An image file: TIFF, JPEG, or PNG.                       |
 | `Document`             | `DocumentRepresentation`   | A PDF file.                                              |
 | `Text`                 | `TextRepresentation`       | A text or data file: CSV, TXT, Markdown, JSON, or GeoJSON. |
-| `ResourceWithoutMedia` | `Resource`                 | Metadata only: a placeholder or an unknown format. |
+| `ResourceWithoutMedia` | `Resource`                 | Metadata only: a placeholder, a GIF, or an unknown format. |
 
 DSP v40 does not accept CSV as a document file. Thus text and data files go to `Text`, which keeps the file unchanged.
 
-DSP cannot ingest GIF files yet. A GIF keeps the class `Image`, but preflight stops it. The sync logs an error and creates no record. The original stays in Omeka. See [Full run](../full-run/index.qmd#gif-files).
+DSP does not support GIF files. A GIF gets metadata only, and the original stays in Omeka. See [Full run](../full-run/index.qmd#gif-files).
 
 ## Lists
 

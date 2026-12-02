@@ -54,19 +54,18 @@ def test_placeholder_bytes_are_detected():
     assert not is_placeholder_file(b"real image")
 
 
-def test_gif_keeps_class_image_and_is_detected():
-    """A GIF placeholder still gets metadata only (issue #49)."""
-    gif = OmekaRecord.parse(
-        {
-            "dcterms:format": [{"@value": "image/gif"}],
-            "o:original_url": "https://omeka/files/original/a.gif",
-        }
+def test_gif_gets_metadata_only():
+    """DSP does not support GIF (issue #49). Detect it by format or file name."""
+    by_format = OmekaRecord.parse(
+        {"dcterms:format": [{"@value": "image/gif"}], "o:is_public": False}
     )
-    assert media_class(gif) == "Image" and is_gif(gif)
-    assert is_gif(OmekaRecord(original_url="https://omeka/files/original/b.GIF"))
+    by_name = OmekaRecord.parse(
+        {**REAL, "o:original_url": "https://omeka/files/original/b.GIF"}
+    )
+    for gif in (by_format, by_name):
+        assert is_gif(gif) and media_class(gif) == "ResourceWithoutMedia"
+    assert format_class("image/gif") is None
     assert not is_gif(OmekaRecord.parse(REAL))
-    placeholder = gif.model_copy(update={"sha256": next(iter(PLACEHOLDER_SHA256))})
-    assert media_class(placeholder) == "ResourceWithoutMedia"
 
 
 def test_ingest_filename():

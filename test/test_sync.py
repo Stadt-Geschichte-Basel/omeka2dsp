@@ -4,7 +4,7 @@ import hashlib
 import json
 import logging
 import struct
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 import pytest
@@ -439,17 +439,22 @@ GIF = OmekaRecord.parse(
         "o:original_url": "https://omeka.test.com/files/m1.gif",
     }
 )
-GIF_ONTOLOGY = {"@graph": [{"@id": "SGB:Image", "@type": "owl:Class"}]}
 
 
+@pytest.mark.parametrize("private", [False, True])
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_gif_is_reported_and_not_transferred(caplog, dry_run):
-    """Issue #49: no download, no ingest, no create. The real preflight runs."""
+def test_gif_gets_metadata_only(preflight_ok, caplog, dry_run, private):
+    """Issue #49: no download and no ingest. A warning, not an error."""
     dsp = FakeDsp(SETTINGS, requests.Session())
-    ctx = replace(context(dsp, dry_run=dry_run), ontology=GIF_ONTOLOGY)
-    sync.sync_media(ctx, GIF, "parent")
-    assert dsp.calls == []
-    assert "m1: preflight: file 'm1.gif': DSP cannot ingest GIF yet" in caplog.text
+    gif = GIF.model_copy(update={"private": private})
+    sync.sync_media(context(dsp, dry_run=dry_run), gif, "parent")
+    assert dsp.calls == ([] if dry_run else ["create"])
+    if not dry_run:
+        assert dsp.bodies[0]["@type"] == "SGB:ResourceWithoutMedia"
+        assert "knora-api:hasStillImageFileValue" not in dsp.bodies[0]
+    assert "m1: DSP does not support GIF (#49) -> metadata only" in caplog.text
+    assert "restricted permissions" not in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
 
 def test_dry_run_writes_nothing(preflight_ok):
