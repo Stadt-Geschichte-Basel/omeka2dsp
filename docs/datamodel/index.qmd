@@ -59,7 +59,9 @@ Thus the data model has no subject list and no `hasSubjectList` property.
 
 `omeka2dsp provision` reads this file and creates what DSP lacks. The [full run](../full-run/index.qmd#provision) page has the steps and the rights.
 
-- A list or node exists when `sync` can find it. The match uses the label and ignores case. Thus a DSP node with another node name is not created again.
+- A list or node exists when `sync` can find it. Thus a DSP node with another node name is not created again.
+- `sync` finds a list by a known label or by name. The case must match.
+- `sync` finds a node by label or by name. The case can differ.
 - A new node gets its label as comment. An empty comment list can fail on DSP.
 - The cardinalities go in the class request. A property must exist before a class uses it.
 - A link property needs its object class first. Thus `Parent` exists before `linkToParentObject`.
