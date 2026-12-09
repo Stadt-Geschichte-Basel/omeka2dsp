@@ -14,7 +14,7 @@ def no_network(*args, **kwargs):
     pytest.fail("network access without credentials")
 
 
-@pytest.mark.parametrize("command", [["sync"], ["add-text-class"]])
+@pytest.mark.parametrize("command", [["sync"], ["add-text-class"], ["provision"]])
 def test_missing_credentials_stop_before_network(monkeypatch, tmp_path, command):
     """Safety rule 6."""
     monkeypatch.chdir(tmp_path)  # no .env here

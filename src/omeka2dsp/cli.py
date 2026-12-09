@@ -9,11 +9,16 @@ import typer
 from pydantic import ValidationError
 
 from omeka2dsp import datamodel, payload
-from omeka2dsp.dsp import Dsp, retry_session
+from omeka2dsp.datamodel import DataModelError
+from omeka2dsp.dsp import Dsp, DspError, retry_session
+from omeka2dsp.provision import ProvisionError
+from omeka2dsp.provision import run as run_provision
 from omeka2dsp.settings import Settings
 from omeka2dsp.sync import Options, Selection, run
 
 LOG_FILE = "data_2_dasch.log"
+PROVISION_LOG_FILE = "provision.log"
+MODEL_FILE = "data/data_model_dasch.json"
 LOG_FORMAT = "%(asctime)s - %(levelname)s - %(message)s"
 
 log = logging.getLogger(__name__)
@@ -28,6 +33,16 @@ def _settings() -> Settings:
         names = sorted({str(e["loc"][0]).upper() for e in error.errors()})
         log.error(f"Missing or empty settings: {', '.join(names)}")
         raise typer.Exit(1) from None
+
+
+def _log_to(log_file: Path) -> None:
+    """Log to the terminal and to a file. The file replaces the old file."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format=LOG_FORMAT,
+        handlers=[logging.StreamHandler(), logging.FileHandler(log_file, mode="w")],
+        force=True,
+    )
 
 
 def read_ids(ids: list[str] | None, ids_file: Path | None) -> frozenset[str] | None:
@@ -66,12 +81,7 @@ def sync(
     ] = Path(LOG_FILE),
 ) -> None:
     """Sync the items of the item set and their media to DSP."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format=LOG_FORMAT,
-        handlers=[logging.StreamHandler(), logging.FileHandler(log_file, mode="w")],
-        force=True,
-    )
+    _log_to(log_file)
     # omeka-s-client logs each HTTP request at INFO. The run log needs only failures.
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     selected = read_ids(ids, ids_file)
@@ -85,6 +95,38 @@ def sync(
     if errors:
         log.error(f"Run finished with {errors} errors")
         raise typer.Exit(1)
+
+
+@app.command()
+def provision(
+    apply: Annotated[
+        bool,
+        typer.Option(
+            "--apply/--dry-run",
+            help="Send the requests. The default is a dry run: log the planned requests only.",
+        ),
+    ] = False,
+    model: Annotated[Path, typer.Option(help="The DSP data model file.")] = Path(
+        MODEL_FILE
+    ),
+    log_file: Annotated[
+        Path, typer.Option(help="Write the log to this file. It replaces the old file.")
+    ] = Path(PROVISION_LOG_FILE),
+) -> None:
+    """Create the DSP project, lists, ontology, properties, and classes that sync needs.
+
+    Each step reads DSP first and creates only what is missing. It never changes
+    or deletes anything. Only the project step needs System Admin rights.
+    """
+    _log_to(log_file)
+    settings = _settings()
+    try:
+        data = datamodel.load(model)
+        dsp = Dsp.login(settings, retry_session(settings))
+        run_provision(settings, data, dsp, apply)
+    except (DataModelError, ProvisionError, DspError) as error:
+        log.error(str(error))
+        raise typer.Exit(1) from None
 
 
 @app.command("add-text-class")

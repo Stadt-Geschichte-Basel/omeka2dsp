@@ -138,7 +138,7 @@ CARDINALITIES = {
 }
 
 
-def _ref(name: str, project: Project) -> str:
+def ref(name: str, project: Project) -> str:
     """A class or property in a request body.
 
     A bare name belongs to knora-api. A name with a colon is a prefixed name, and
@@ -261,8 +261,8 @@ def property_body(
         "@id": project.name(prop.name),
         "@type": "owl:ObjectProperty",
         "rdfs:label": _literals(prop.labels),
-        "rdfs:subPropertyOf": [{"@id": _ref(s, project)} for s in prop.supers],
-        "knora-api:objectType": {"@id": _ref(prop.object_type, project)},
+        "rdfs:subPropertyOf": [{"@id": ref(s, project)} for s in prop.supers],
+        "knora-api:objectType": {"@id": ref(prop.object_type, project)},
         "salsah-gui:guiElement": {"@id": f"salsah-gui:{prop.gui_element}"},
     }
     if prop.comments:
@@ -288,7 +288,7 @@ def resource_class(
         {
             "@type": "owl:Restriction",
             CARDINALITIES[c.cardinality][0]: CARDINALITIES[c.cardinality][1],
-            "owl:onProperty": {"@id": _ref(c.propname, project)},
+            "owl:onProperty": {"@id": ref(c.propname, project)},
             "salsah-gui:guiOrder": c.gui_order,
         }
         for c in resource.cardinalities
@@ -297,7 +297,7 @@ def resource_class(
         "@id": project.name(name),
         "@type": "owl:Class",
         "rdfs:label": _literals(resource.labels),
-        "rdfs:subClassOf": [{"@id": _ref(s, project)} for s in resource.supers]
+        "rdfs:subClassOf": [{"@id": ref(s, project)} for s in resource.supers]
         + restrictions,
     }
     if resource.comments:
