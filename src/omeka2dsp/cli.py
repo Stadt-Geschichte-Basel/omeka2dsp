@@ -8,7 +8,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 
-from omeka2dsp import payload
+from omeka2dsp import datamodel, payload
 from omeka2dsp.dsp import Dsp, retry_session
 from omeka2dsp.settings import Settings
 from omeka2dsp.sync import Options, Selection, run
@@ -103,9 +103,7 @@ def add_text_class(
     dsp = Dsp.login(settings, retry_session(settings))
     project = dsp.project()
     last_modified = dsp.ontology_metadata(project)["knora-api:lastModificationDate"]
-    body = payload.text_class(
-        json.loads(model.read_text(encoding="utf-8")), project, last_modified
-    )
+    body = payload.resource_class(datamodel.load(model), project, "Text", last_modified)
     if not apply:
         typer.echo(json.dumps(body, indent=2, ensure_ascii=False))
         typer.echo("Dry run. Use --apply to create the class.")

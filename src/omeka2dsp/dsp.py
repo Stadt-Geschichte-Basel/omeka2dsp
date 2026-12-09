@@ -20,6 +20,10 @@ JsonLd = dict[str, Any]
 class DspError(RuntimeError):
     """A DSP request that did not return status 200."""
 
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
 
 def retry_session(settings: Settings) -> requests.Session:
     """A session that retries a request when DSP answers 429."""
@@ -74,7 +78,9 @@ class Dsp:
             **kw,
         )
         if response.status_code != 200:
-            raise DspError(f"{response.status_code}: {response.text}")
+            raise DspError(
+                f"{response.status_code}: {response.text}", response.status_code
+            )
         return response
 
     @classmethod
@@ -87,6 +93,23 @@ class Dsp:
         response = dsp._send("POST", "/v2/authentication", auth=False, json=credentials)
         log.info("Login successful")
         return replace(dsp, token=response.json()["token"])
+
+    def project_record(self) -> JsonLd | None:
+        """The project with the configured short code. None when DSP has none."""
+        code = self.settings.project_short_code
+        try:
+            response = self._send(
+                "GET", f"/admin/projects/shortcode/{code}", auth=False
+            )
+        except DspError as error:
+            if error.status == 404:
+                return None
+            raise
+        return response.json()["project"]
+
+    def post(self, path: str, body: JsonLd) -> JsonLd:
+        """Send a JSON body with POST. Return the JSON answer."""
+        return self._send("POST", path, json=body).json()
 
     def project(self) -> Project:
         code = self.settings.project_short_code

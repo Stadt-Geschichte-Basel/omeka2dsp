@@ -91,3 +91,36 @@ def test_project_takes_the_configured_ontology():
     assert project.ontology_iri == sgb
     with pytest.raises(DspError):
         Dsp(SETTINGS, project_session([other]), "t").project()
+
+
+def test_dsp_error_has_the_status():
+    http, _ = session({("GET", "/admin/projects/"): response(404, {"message": "x"})})
+    with pytest.raises(DspError) as error:
+        Dsp(SETTINGS, http, "t").project()
+    assert error.value.status == 404
+
+
+def test_project_record_is_none_on_404_only():
+    http, transport = session({("GET", "/admin/projects/"): response(404, {})})
+    assert Dsp(SETTINGS, http, "t").project_record() is None
+    assert transport.sent[0]["url"].endswith("/admin/projects/shortcode/TEST")
+    for status in (403, 500):
+        http, _ = session({("GET", "/admin/projects/"): response(status, {})})
+        with pytest.raises(DspError):
+            Dsp(SETTINGS, http, "t").project_record()
+
+
+def test_project_record_returns_the_record():
+    http = project_session(["http://x/ontology/TEST/SGB/v2"])
+    record = Dsp(SETTINGS, http, "t").project_record()
+    assert record == {"id": "p", "ontologies": ["http://x/ontology/TEST/SGB/v2"]}
+
+
+def test_post_sends_json_with_the_token_and_checks_the_status():
+    http, transport = session({("POST", "/v2/ontologies"): response(200, {"@id": "o"})})
+    assert Dsp(SETTINGS, http, "t").post("/v2/ontologies", {"a": 1}) == {"@id": "o"}
+    assert transport.sent[0]["body"] == {"a": 1}
+    http, _ = session({("POST", "/v2/ontologies"): response(403, {})})
+    with pytest.raises(DspError) as error:
+        Dsp(SETTINGS, http, "t").post("/v2/ontologies", {})
+    assert error.value.status == 403

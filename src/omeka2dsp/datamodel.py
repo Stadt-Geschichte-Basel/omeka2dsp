@@ -17,7 +17,7 @@ from pydantic import (
 
 # Language code -> text.
 Labels = dict[str, str]
-GuiAttributes = dict[str, str | int | float]
+GuiAttributes = dict[str, str]
 
 
 class DataModelError(ValueError):

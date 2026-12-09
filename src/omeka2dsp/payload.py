@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from omeka2dsp.datamodel import DataModel, DataModelError
 from omeka2dsp.fields import Kind, Project, fields_for
 from omeka2dsp.lists import DspList
 from omeka2dsp.media import FILE_VALUES, PRIVATE_FILE_PERMISSIONS
@@ -137,49 +138,168 @@ CARDINALITIES = {
 }
 
 
-def text_class(
-    model: Mapping[str, Any], project: Project, last_modified: Any
-) -> JsonLd:
-    """The body of POST /v2/ontologies/classes for the Text class.
+def _ref(name: str, project: Project) -> str:
+    """A class or property in a request body.
 
-    The class comes from data/data_model_dasch.json. SGB:Text
-    (knora-api:TextRepresentation) stores CSV and JSON files unchanged.
+    A bare name belongs to knora-api. A name with a colon is a prefixed name, and
+    a leading colon means the project ontology.
     """
-    ontology = model["project"]["ontologies"][0]
-    text = next(r for r in ontology["resources"] if r["name"] == "Text")
-    restrictions = [
-        {
-            "@type": "owl:Restriction",
-            CARDINALITIES[c["cardinality"]][0]: CARDINALITIES[c["cardinality"]][1],
-            "owl:onProperty": {"@id": project.name(c["propname"].lstrip(":"))},
-            "salsah-gui:guiOrder": c["gui_order"],
-        }
-        for c in text["cardinalities"]
-    ]
+    if name.startswith(":"):
+        return project.name(name[1:])
+    return name if ":" in name else f"knora-api:{name}"
 
-    def lang(values: Mapping[str, str]) -> list[dict[str, str]]:
-        return [{"@language": k, "@value": v} for k, v in values.items()]
 
+def _literals(values: Mapping[str, str]) -> list[dict[str, str]]:
+    return [{"@language": k, "@value": v} for k, v in values.items()]
+
+
+def _admin_literals(values: Mapping[str, str]) -> list[dict[str, str]]:
+    """Labels and comments for the admin API (lists and projects)."""
+    return [{"language": k, "value": v} for k, v in values.items()]
+
+
+def project_create(model: DataModel, shortcode: str) -> JsonLd:
+    """The body of POST /admin/projects. The short code comes from the settings."""
+    project = model.project
+    return {
+        "shortname": project.shortname,
+        "shortcode": shortcode,
+        "longname": project.longname,
+        "description": _admin_literals(project.descriptions),
+        "keywords": project.keywords,
+        "selfjoin": False,
+    }
+
+
+def list_node(
+    project: Project,
+    name: str,
+    labels: Mapping[str, str],
+    comments: Mapping[str, str],
+    parent_iri: str | None = None,
+) -> JsonLd:
+    """The body of POST /admin/lists (root node) or POST /admin/lists/{parent} (child).
+
+    DSP rejects an empty comment list on a child node, so a node without a
+    comment gets its label as comment.
+    """
+    body: JsonLd = {
+        "projectIri": project.iri,
+        "name": name,
+        "labels": _admin_literals(labels),
+        "comments": _admin_literals(comments or labels),
+    }
+    if parent_iri:
+        body["parentNodeIri"] = parent_iri
+    return body
+
+
+def _ontology_context(model: DataModel, project: Project) -> dict[str, str]:
+    return {
+        "knora-api": "http://api.knora.org/ontology/knora-api/v2#",
+        "salsah-gui": "http://api.knora.org/ontology/salsah-gui/v2#",
+        "owl": "http://www.w3.org/2002/07/owl#",
+        "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+        "xsd": "http://www.w3.org/2001/XMLSchema#",
+        **model.external_prefixes(project.ontology_name),
+        project.ontology_name: f"{project.ontology_iri}#",
+    }
+
+
+def ontology_create(model: DataModel, project: Project) -> JsonLd:
+    """The body of POST /v2/ontologies."""
+    ontology = model.ontology(project.ontology_name)
+    body: JsonLd = {
+        "knora-api:ontologyName": project.ontology_name,
+        "knora-api:attachedToProject": {"@id": project.iri},
+        "rdfs:label": ontology.label,
+        "@context": {
+            "knora-api": "http://api.knora.org/ontology/knora-api/v2#",
+            "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+        },
+    }
+    if ontology.comment:
+        body["rdfs:comment"] = ontology.comment
+    return body
+
+
+def _entity_request(
+    model: DataModel, project: Project, last_modified: Any, entity: JsonLd
+) -> JsonLd:
     return {
         "@id": project.ontology_iri,
         "@type": "owl:Ontology",
         "knora-api:lastModificationDate": last_modified,
-        "@graph": [
-            {
-                "@id": project.name("Text"),
-                "@type": "owl:Class",
-                "rdfs:label": lang(text["labels"]),
-                "rdfs:comment": lang(text["comments"]),
-                "rdfs:subClassOf": [{"@id": f"knora-api:{text['super']}"}]
-                + restrictions,
-            }
-        ],
-        "@context": {
-            "knora-api": "http://api.knora.org/ontology/knora-api/v2#",
-            "salsah-gui": "http://api.knora.org/ontology/salsah-gui/v2#",
-            "owl": "http://www.w3.org/2002/07/owl#",
-            "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
-            "xsd": "http://www.w3.org/2001/XMLSchema#",
-            project.ontology_name: f"{project.ontology_iri}#",
-        },
+        "@graph": [entity],
+        "@context": _ontology_context(model, project),
     }
+
+
+def property_body(
+    model: DataModel,
+    project: Project,
+    name: str,
+    last_modified: Any,
+    list_iris: Mapping[str, str],
+) -> JsonLd:
+    """The body of POST /v2/ontologies/properties for one property of the model.
+
+    `list_iris` maps a list name of the model to the IRI of its root node on DSP.
+    """
+    prop = next(
+        p for p in model.ontology(project.ontology_name).properties if p.name == name
+    )
+    attributes = []
+    for key, value in prop.gui_attributes.items():
+        if key == "hlist":
+            if value not in list_iris:
+                raise DataModelError(f"{name} names the unknown list {value}")
+            attributes.append(f"hlist=<{list_iris[value]}>")
+        else:
+            attributes.append(f"{key}={value}")
+    entity: JsonLd = {
+        "@id": project.name(prop.name),
+        "@type": "owl:ObjectProperty",
+        "rdfs:label": _literals(prop.labels),
+        "rdfs:subPropertyOf": [{"@id": _ref(s, project)} for s in prop.supers],
+        "knora-api:objectType": {"@id": _ref(prop.object_type, project)},
+        "salsah-gui:guiElement": {"@id": f"salsah-gui:{prop.gui_element}"},
+    }
+    if prop.comments:
+        entity["rdfs:comment"] = _literals(prop.comments)
+    if attributes:
+        entity["salsah-gui:guiAttribute"] = attributes
+    return _entity_request(model, project, last_modified, entity)
+
+
+def resource_class(
+    model: DataModel, project: Project, name: str, last_modified: Any
+) -> JsonLd:
+    """The body of POST /v2/ontologies/classes for one class of the model.
+
+    The cardinalities are in the class body. Their properties must exist.
+    SGB:Text (knora-api:TextRepresentation) stores CSV and JSON files unchanged.
+    """
+    resources = model.ontology(project.ontology_name).resources
+    resource = next((r for r in resources if r.name == name), None)
+    if resource is None:
+        raise DataModelError(f"the data model has no class {name}")
+    restrictions = [
+        {
+            "@type": "owl:Restriction",
+            CARDINALITIES[c.cardinality][0]: CARDINALITIES[c.cardinality][1],
+            "owl:onProperty": {"@id": _ref(c.propname, project)},
+            "salsah-gui:guiOrder": c.gui_order,
+        }
+        for c in resource.cardinalities
+    ]
+    entity: JsonLd = {
+        "@id": project.name(name),
+        "@type": "owl:Class",
+        "rdfs:label": _literals(resource.labels),
+        "rdfs:subClassOf": [{"@id": _ref(s, project)} for s in resource.supers]
+        + restrictions,
+    }
+    if resource.comments:
+        entity["rdfs:comment"] = _literals(resource.comments)
+    return _entity_request(model, project, last_modified, entity)
