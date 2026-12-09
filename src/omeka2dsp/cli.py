@@ -1,19 +1,24 @@
 """The omeka2dsp command."""
 
-import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from pydantic import ValidationError
 
-from omeka2dsp import payload
-from omeka2dsp.dsp import Dsp, retry_session
+from omeka2dsp import datamodel
+from omeka2dsp.datamodel import DataModelError
+from omeka2dsp.dsp import Dsp, DspError, retry_session
+from omeka2dsp.provision import ProvisionError, provision_class
+from omeka2dsp.provision import run as run_provision
 from omeka2dsp.settings import Settings
 from omeka2dsp.sync import Options, Selection, run
 
 LOG_FILE = "data_2_dasch.log"
+PROVISION_LOG_FILE = "provision.log"
+MODEL_FILE = "data/data_model_dasch.json"
 LOG_FORMAT = "%(asctime)s - %(levelname)s - %(message)s"
 
 log = logging.getLogger(__name__)
@@ -27,6 +32,25 @@ def _settings() -> Settings:
     except ValidationError as error:
         names = sorted({str(e["loc"][0]).upper() for e in error.errors()})
         log.error(f"Missing or empty settings: {', '.join(names)}")
+        raise typer.Exit(1) from None
+
+
+def _log_to(log_file: Path) -> None:
+    """Log to the terminal and to a file. The file replaces the old file."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format=LOG_FORMAT,
+        handlers=[logging.StreamHandler(), logging.FileHandler(log_file, mode="w")],
+        force=True,
+    )
+
+
+def _stop_on_error(action: Callable[[], object]) -> None:
+    """Run the action. Log a failure with its message and exit with code 1."""
+    try:
+        action()
+    except (DataModelError, ProvisionError, DspError) as error:
+        log.error(str(error))
         raise typer.Exit(1) from None
 
 
@@ -66,12 +90,7 @@ def sync(
     ] = Path(LOG_FILE),
 ) -> None:
     """Sync the items of the item set and their media to DSP."""
-    logging.basicConfig(
-        level=logging.INFO,
-        format=LOG_FORMAT,
-        handlers=[logging.StreamHandler(), logging.FileHandler(log_file, mode="w")],
-        force=True,
-    )
+    _log_to(log_file)
     # omeka-s-client logs each HTTP request at INFO. The run log needs only failures.
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     selected = read_ids(ids, ids_file)
@@ -87,27 +106,58 @@ def sync(
         raise typer.Exit(1)
 
 
+@app.command()
+def provision(
+    apply: Annotated[
+        bool,
+        typer.Option(
+            "--apply/--dry-run",
+            help="Send the requests. The default is a dry run: log the planned requests only.",
+        ),
+    ] = False,
+    model: Annotated[Path, typer.Option(help="The DSP data model file.")] = Path(
+        MODEL_FILE
+    ),
+    log_file: Annotated[
+        Path, typer.Option(help="Write the log to this file. It replaces the old file.")
+    ] = Path(PROVISION_LOG_FILE),
+) -> None:
+    """Create the DSP project, lists, ontology, properties, and classes that sync needs.
+
+    Each step reads DSP first and creates only what is missing. It never changes
+    or deletes anything. Only the project step needs System Admin rights.
+    """
+    _log_to(log_file)
+    settings = _settings()
+    _stop_on_error(
+        lambda: run_provision(
+            settings,
+            datamodel.load(model),
+            Dsp.login(settings, retry_session(settings)),
+            apply,
+        )
+    )
+
+
 @app.command("add-text-class")
 def add_text_class(
     apply: Annotated[bool, typer.Option(help="Send the request.")] = False,
     model: Annotated[Path, typer.Option(help="The DSP data model file.")] = Path(
-        "data/data_model_dasch.json"
+        MODEL_FILE
     ),
 ) -> None:
-    """Add the Text class of the data model to the DSP ontology.
+    """Create the Text class of the data model. Alias of the class step of provision.
 
-    This needs a DSP user with project-admin rights.
+    A dry run logs the request. This needs a DSP user with project-admin rights.
     """
     logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, force=True)
     settings = _settings()
-    dsp = Dsp.login(settings, retry_session(settings))
-    project = dsp.project()
-    last_modified = dsp.ontology_metadata(project)["knora-api:lastModificationDate"]
-    body = payload.text_class(
-        json.loads(model.read_text(encoding="utf-8")), project, last_modified
+    _stop_on_error(
+        lambda: provision_class(
+            settings,
+            datamodel.load(model),
+            Dsp.login(settings, retry_session(settings)),
+            "Text",
+            apply,
+        )
     )
-    if not apply:
-        typer.echo(json.dumps(body, indent=2, ensure_ascii=False))
-        typer.echo("Dry run. Use --apply to create the class.")
-        return
-    typer.echo(json.dumps(dsp.create_class(body), ensure_ascii=False)[:1000])

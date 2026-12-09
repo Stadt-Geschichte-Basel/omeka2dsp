@@ -8,8 +8,10 @@ It creates new records, changes records that are different, and uploads the medi
 
 ```mermaid
 graph LR
+  model[Data model file] --> provision[omeka2dsp provision]
+  provision --> dsp[DSP API]
   omeka[Omeka S API or snapshot] --> sync[omeka2dsp sync]
-  sync --> dsp[DSP API]
+  sync --> dsp
   sync --> ingest[DSP ingest]
 ```
 
@@ -55,6 +57,14 @@ If a required value is missing, the command stops before it connects to a server
 | `MAX_INGEST_BYTES`   | no       | no limit                      | Files above this size are not ingested.                           |
 | `SYNC_WORKERS`       | no       | `4`                           | Items that sync at the same time. `1` syncs one item at a time.   |
 
+## Commands
+
+| Command                    | Effect                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| `omeka2dsp provision`      | Create the DSP project, lists, ontology, properties, and classes that `sync` needs. Run it first. |
+| `omeka2dsp sync`           | Copy the items of the item set and their media to DSP.                                            |
+| `omeka2dsp add-text-class` | Create the `Text` class. This is the class step of `provision`.                                   |
+
 ## Usage
 
 ```bash
@@ -96,8 +106,33 @@ Give `--log-file FILE` to keep the log of each run.
 | `--recreate ID`   | Erase a media record in the wrong class and create it again.       |
 | `--log-file FILE` | Write the log to this file. The default is `data_2_dasch.log`.     |
 
-`omeka2dsp add-text-class` prints the request that adds the `Text` class to the DSP ontology.
-Add `--apply` to send the request. This needs a DSP user with project-admin rights.
+### provision
+
+`omeka2dsp provision` reads `data/data_model_dasch.json` and creates what DSP lacks.
+Each step reads DSP first and creates only the missing items. The command never changes or deletes an item on DSP.
+The default is a dry run. It logs the planned requests and writes nothing.
+After `--apply`, the command reads everything back and checks that nothing is left to create.
+The short code comes from `PROJECT_SHORT_CODE`. The [full run](docs/full-run/index.qmd#provision) page lists the rights that each step needs.
+
+```bash
+# Log the planned requests. Write nothing to DSP.
+uv run omeka2dsp provision
+
+# Create the missing items.
+uv run omeka2dsp provision --apply
+```
+
+| Option            | Effect                                                                  |
+| ----------------- | ----------------------------------------------------------------------- |
+| `--dry-run`       | Log the planned requests. Write nothing. This is the default.           |
+| `--apply`         | Send the requests.                                                      |
+| `--model FILE`    | Read this data model file. The default is `data/data_model_dasch.json`. |
+| `--log-file FILE` | Write the log to this file. The default is `provision.log`.             |
+
+### add-text-class
+
+`omeka2dsp add-text-class` runs the class step of `provision` for the `Text` class only.
+It logs the planned request. Add `--apply` to send it. This needs a DSP user with project-admin rights.
 
 ## Checks
 

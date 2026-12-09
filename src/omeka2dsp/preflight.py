@@ -17,7 +17,7 @@ LIST_PROPERTIES = {
 }
 
 
-def _number(value: Any) -> int | None:
+def number(value: Any) -> int | None:
     """An owl cardinality: an int, or a dict with @value."""
     if isinstance(value, Mapping):
         value = value.get("@value")
@@ -46,7 +46,7 @@ def index_ontology(
             ]
             classes[iri] = {r["owl:onProperty"]["@id"] for r in restrictions}
             for r in restrictions:
-                limit = _number(r.get("owl:maxCardinality", r.get("owl:cardinality")))
+                limit = number(r.get("owl:maxCardinality", r.get("owl:cardinality")))
                 if limit is not None:
                     limits[(iri, r["owl:onProperty"]["@id"])] = limit
         elif kind == "owl:ObjectProperty":

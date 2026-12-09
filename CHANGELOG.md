@@ -14,11 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Catch invalid URIs, cardinality, empty values and file type in preflight (#35)
 - Skip files above MAX_INGEST_BYTES and log file sizes on ingest failure (#36)
 - Map German and ISO 639-2 language labels to DSP nodes (#32)
+- Upgrade certifi and urllib3 (#44)
+- Repair malformed IPTC tags in TIFF files before DSP ingest (#50)
+- Sync GIF media as metadata only (#51)
 
 ### Documentation
 
 - Clean up documentation structure and fix CI link checking issues (#2)
 - Remove subject leftovers from fixtures and data model docs (#33)
+- Add the provision step to the full run
 
 ### Features
 
@@ -26,12 +30,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add missing list nodes for language, license, type and format (#39)
 - Preserve private originals with restricted file permissions (#41)
 - Sync items in parallel worker threads (#42)
+- Parse the data model file with pydantic
+- Add DSP calls and request bodies for provisioning
+- Add the provision command
+
+### Miscellaneous Tasks
+
+- Clean up the repository and sync the docs (#43)
 
 ### Refactor
 
 - Remove dead code, unused deps, and duplication (#17)
 - [**breaking**] Simplify omeka2dsp into a typed package (#24)
 - [**breaking**] Use omeka-s-client for Omeka access (#25)
+- Make add-text-class use the provision class step
 
 ### Ci
 

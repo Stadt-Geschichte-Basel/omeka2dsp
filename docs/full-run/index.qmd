@@ -5,6 +5,77 @@ date-modified: last-modified
 
 A full run syncs the complete item set to DSP.
 Use it for a migration test on the DSP test server and for the final migration.
+Before step 1 of the procedure, do the [provision](#provision) step once for each DSP server.
+
+## Roles
+
+Three steps prepare DSP and fill it. Each step has one owner.
+
+| Step | Owner | Action                                                                                    | Rights on DSP |
+| ---- | ----- | ----------------------------------------------------------------------------------------- | ------------- |
+| 1    | DaSCH | Creates the DSP project with the short code of `PROJECT_SHORT_CODE`. Makes our user project admin. | System Admin  |
+| 2    | SGB   | Runs `omeka2dsp provision`. It creates the lists, the ontology, the properties, and the classes. | Project admin |
+| 3    | SGB   | Runs `omeka2dsp sync`. It creates the records and uploads the files.                      | Project admin |
+
+The production short code is `0856`. The data model file has the short code `4001`. No command reads that value.
+
+## Provision
+
+`provision` creates the parts of the DSP project that `sync` needs. It reads `data/data_model_dasch.json`.
+Run it first on the DSP test server (RDU). Run it on production only after the test run succeeds.
+Run it again after you change the data model file.
+
+1. Check the settings `API_HOST`, `PROJECT_SHORT_CODE`, `DSP_USER`, and `DSP_PWD` in `.env`.
+2. If DSP has no project with this short code, ask DaSCH to create it. Ask DaSCH to make `DSP_USER` project admin.
+3. Do a dry run. It logs each planned request and writes nothing.
+
+   ```bash
+   uv run omeka2dsp provision --log-file 0-provision-dry-run.log
+   ```
+
+4. Read the log. Look for the lines with `WARNING`.
+5. Apply the requests.
+
+   ```bash
+   uv run omeka2dsp provision --apply --log-file 0-provision.log
+   ```
+
+6. Check that the last log line is `Verify: nothing to create`. After an apply, `provision` reads everything back to check this.
+
+Each step reads DSP first and creates only what is missing. The steps run in this order: project, lists and nodes, ontology, properties, classes.
+A second run is safe. On a complete project, it sends no write request.
+
+### Rights
+
+Each write request needs rights on DSP. Read requests need no rights.
+
+| Step       | DSP request                                                 | Rights                        |
+| ---------- | ----------------------------------------------------------- | ----------------------------- |
+| `project`  | `POST /admin/projects`                                      | System Admin                  |
+| `list`     | `POST /admin/lists`, `POST /admin/lists/{parent}`           | System Admin or project admin |
+| `ontology` | `POST /v2/ontologies`                                       | System Admin or project admin |
+| `property` | `POST /v2/ontologies/properties`                            | System Admin or project admin |
+| `class`    | `POST /v2/ontologies/classes`                               | System Admin or project admin |
+
+`provision` logs this table at the start of each run.
+If DSP answers 403, `provision` stops at this step. The log names the step and the rights. The earlier steps stay in place.
+If the project does not exist and the user is not System Admin, the message says: "Ask DaSCH to create project <code>."
+Run `provision` again after DaSCH gives the rights.
+
+### Default permissions of the project
+
+A new DSP project can have default object permissions without a view right for all users (RDU, project 0856, 2026-12-09: `D` for ProjectMember and `CR` for ProjectAdmin only).
+Then DSP creates each public file as not public. The sync sets it public in a second request (`file permissions changed`).
+This doubles the write requests of a full run. Ask DaSCH to set the default permissions before the sync.
+Read them with `GET /admin/permissions/doap/{projectIri}`. This needs project admin rights.
+
+### What provision does not do
+
+- It never changes or deletes an item on DSP.
+- It logs a warning when an existing class or property differs from the data model file. The warning names the difference. Fix the difference by hand, or ask DaSCH.
+- It skips the users and the groups of the file. The log says `skipped`. A password never comes from the file.
+- It stops with an error when the file has a key that it does not know.
+- It warns when a list on DSP has a label that `sync` does not find, for example `Era` for the temporal list. Check the list before you apply. Otherwise `provision` creates a second list.
 
 ## Procedure
 
@@ -56,6 +127,11 @@ Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) track
 | `No valid IPTC data!`                        | ingest         | The IPTC metadata of the file is broken.              | 3                   |
 | `Kakadu exception`                           | convert        | Sipi could not write the JPEG 2000 file.              | 1                   |
 | `Invalid value for: path parameter filename` | ingest         | The ingest service does not accept the file name. Seen with a GIF file. Since #49, GIF files get metadata only. | 1   |
+
+DSP can answer a create request with `500` after 20 seconds. The test run of 2026-12-09 on RDU had 12 of these.
+DSP had created the resource in each case that we checked (`exists already` in the next run).
+The sync logs `resource creation failed`. For a media, it also logs "ingested but has no resource". Ignore this message for a `500`.
+Run the sync again. It finds the resource and continues. Report the `500` to DaSCH.
 
 DSP also rejects some values in the metadata:
 

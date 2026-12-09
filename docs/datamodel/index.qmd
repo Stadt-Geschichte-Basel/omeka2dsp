@@ -5,9 +5,10 @@ date-modified: last-modified
 
 ## Overview
 
-`data/data_model_dasch.json` defines the DSP project `sgb` (shortcode `4001`) and the `SGB` ontology.
+`data/data_model_dasch.json` defines the DSP project `sgb` and the `SGB` ontology.
 The file uses the [dsp-tools](https://docs.dasch.swiss/latest/DSP-TOOLS/) project format.
-The file must agree with the ontology on the DSP server.
+The file must agree with the ontology on the DSP server. `omeka2dsp provision` creates what DSP lacks.
+The file has the short code `4001`. No command reads it. `provision` and `sync` use `PROJECT_SHORT_CODE`.
 
 ```{mermaid}
 graph TD
@@ -44,7 +45,7 @@ DSP does not support GIF files. A GIF gets metadata only, and the original stays
 | `format`   | Internet Media Type          | Media types, for example `image/tiff`.             |
 
 The list lookup ignores case. If a label has no list node, sync keeps the DSP value.
-A node in the model file does not exist on DSP until you create it there. Create new nodes on DSP before the next sync.
+A node in the model file does not exist on DSP until `provision --apply` creates it. Run `provision --apply` before the next sync.
 
 SGB stopped assigning subjects. Subjects are discontinued, not deferred.
 SGB first used the OpenGender Schlagwortindex manually.
@@ -53,6 +54,18 @@ It found its focus too narrow for the heterogeneous material.
 No workable alternative exists.
 The [Iconclass VLM experiment](https://github.com/Stadt-Geschichte-Basel/iconclass-classification) was not successful.
 Thus the data model has no subject list and no `hasSubjectList` property.
+
+## Provision
+
+`omeka2dsp provision` reads this file and creates what DSP lacks. The [full run](../full-run/index.qmd#provision) page has the steps and the rights.
+
+- A list or node exists when `sync` can find it. Thus a DSP node with another node name is not created again.
+- `sync` finds a list by a known label or by name. The case must match.
+- `sync` finds a node by label or by name. The case can differ.
+- A new node gets its label as comment. An empty comment list can fail on DSP.
+- The cardinalities go in the class request. A property must exist before a class uses it.
+- A link property needs its object class first. Thus `Parent` exists before `linkToParentObject`.
+- The command skips users and groups. It fails on a key that it does not know.
 
 ## Mapping table
 

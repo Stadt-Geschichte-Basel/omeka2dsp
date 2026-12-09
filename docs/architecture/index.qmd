@@ -5,7 +5,7 @@ date-modified: last-modified
 
 ## Modules
 
-The package `src/omeka2dsp/` has twelve modules.
+The package `src/omeka2dsp/` has fourteen modules.
 The pure modules do all data work. They do not read files or use the network.
 The IO modules read settings, call the Omeka and DSP APIs, and write the log.
 
@@ -15,6 +15,7 @@ The IO modules read settings, call the Omeka and DSP APIs, and write the log.
 | `omeka.py`     | IO   | Read items and media with omeka-s-client, from the API or a snapshot. |
 | `dsp.py`       | IO   | `Dsp` client: login, search, read, create, change, erase, ingest.     |
 | `fields.py`    | pure | `FIELDS` table, the `Field` model, and the `Project` model.           |
+| `datamodel.py` | pure | Typed models of `data/data_model_dasch.json`. Unknown keys fail.        |
 | `values.py`    | pure | Omeka records and values to DSP values. DSP values to comparison keys. |
 | `lists.py`     | pure | List label to list node IRI.                                          |
 | `media.py`     | pure | Media class, privacy, placeholder, ingest file name.                  |
@@ -22,12 +23,20 @@ The IO modules read settings, call the Omeka and DSP APIs, and write the log.
 | `payload.py`   | pure | JSON-LD bodies for create, change, erase, and file permissions.       |
 | `preflight.py` | pure | Check classes, properties, types, cardinality, empty values, URIs, files. |
 | `sync.py`      | IO   | Connect the parts: one item, then its media.                          |
-| `cli.py`       | IO   | Typer app with the `sync` and `add-text-class` commands.              |
+| `provision.py` | IO   | Create the missing project, lists, ontology, properties, and classes. |
+| `cli.py`       | IO   | Typer app with the `sync`, `provision`, and `add-text-class` commands. |
 
 ```{mermaid}
 graph LR
   cli --> sync
+  cli --> provision
   cli --> settings
+  provision --> dsp
+  provision --> payload
+  provision --> datamodel
+  provision --> lists
+  provision --> preflight
+  payload --> datamodel
   sync --> omeka
   sync --> dsp
   sync --> plan
@@ -44,7 +53,7 @@ graph LR
   preflight --> fields
   media --> values
   classDef io fill:#ffe880
-  class cli,sync,omeka,dsp,settings io
+  class cli,sync,provision,omeka,dsp,settings io
 ```
 
 The yellow modules do IO. All other modules are pure.
@@ -95,6 +104,21 @@ flowchart TD
 A dry run follows the same path. It logs each write and does not send it.
 A dry run does not download or ingest files. Thus a file transfer can fail in a real run after a dry run without errors.
 DSP cannot change the class of a resource. Thus a media in the wrong class gets new values only, until you give `--recreate`.
+
+## Provision flow
+
+`provision` does these steps in this order. Each step reads DSP first and creates only what is missing.
+
+1. Project. A 404 on the short code means that the project is missing. Only System Admin can create it.
+2. Lists. `find_list` and `resolve` decide what exists, as in `sync`. Missing nodes are created in file order.
+3. Ontology. It exists when the project record names it.
+4. Properties and classes. A loop picks the first entity whose needs exist. Each request carries the last modification date of the ontology.
+5. Users and groups. The command logs `skipped`.
+
+A dry run follows the same path. It logs each request and sends none. Later steps use placeholder IRIs for items that do not exist yet.
+After `--apply`, `provision` runs the path again as a dry run. It must plan no request.
+An existing class or property that differs from the file gets a warning. Provision never writes to it.
+`add-text-class` calls the class step for `Text` only.
 
 ## Safety rules
 
