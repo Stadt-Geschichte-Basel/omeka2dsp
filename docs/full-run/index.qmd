@@ -62,6 +62,13 @@ If DSP answers 403, `provision` stops at this step. The log names the step and t
 If the project does not exist and the user is not System Admin, the message says: "Ask DaSCH to create project <code>."
 Run `provision` again after DaSCH gives the rights.
 
+### Default permissions of the project
+
+A new DSP project can have default object permissions without a view right for all users (RDU, project 0856, 2026-12-09: `D` for ProjectMember and `CR` for ProjectAdmin only).
+Then DSP creates each public file as not public. The sync sets it public in a second request (`file permissions changed`).
+This doubles the write requests of a full run. Ask DaSCH to set the default permissions before the sync.
+Read them with `GET /admin/permissions/doap/{projectIri}`. This needs project admin rights.
+
 ### What provision does not do
 
 - It never changes or deletes an item on DSP.
@@ -120,6 +127,11 @@ Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) track
 | `No valid IPTC data!`                        | ingest         | The IPTC metadata of the file is broken.              | 3                   |
 | `Kakadu exception`                           | convert        | Sipi could not write the JPEG 2000 file.              | 1                   |
 | `Invalid value for: path parameter filename` | ingest         | The ingest service does not accept the file name. Seen with a GIF file. Since #49, GIF files get metadata only. | 1   |
+
+DSP can answer a create request with `500` after 20 seconds. The test run of 2026-12-09 on RDU had 12 of these.
+DSP had created the resource in each case that we checked (`exists already` in the next run).
+The sync logs `resource creation failed`. For a media, it also logs "ingested but has no resource". Ignore this message for a `500`.
+Run the sync again. It finds the resource and continues. Report the `500` to DaSCH.
 
 DSP also rejects some values in the metadata:
 
