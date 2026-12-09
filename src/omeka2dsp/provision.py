@@ -7,6 +7,7 @@ model gets a warning and stays as it is.
 
 import json
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,6 +36,8 @@ RIGHTS = {
 KINDS = {(key, value): name for name, (key, value) in CARDINALITIES.items()}
 # The date that a dry run uses for an ontology that does not exist yet.
 STUB_DATE = {"@type": "xsd:dateTimeStamp", "@value": "new-ontology-date"}
+# A dry run uses this start of a name in place of the IRI of a list it plans.
+LIST_STUB = "new-list-"
 
 
 class ProvisionError(RuntimeError):
@@ -117,7 +120,7 @@ class _Run:
         for item in wanted:
             root = find_list(known, item.name)
             if root is None:
-                stub = {"list": {"listinfo": {"id": f"new-list-{item.name}"}}}
+                stub = {"list": {"listinfo": {"id": f"{LIST_STUB}{item.name}"}}}
                 body = payload.list_node(project, item.name, item.labels, item.comments)
                 answer = self.write(
                     "list", "/admin/lists", body, f"list {item.name}", stub
@@ -177,7 +180,9 @@ class _Run:
         todo = _todo(project, ontology, only)
         for name, _, _ in todo:
             if name in entities:
-                for problem in _drift(project, ontology, name, entities[name]):
+                for problem in _drift(
+                    project, ontology, name, entities[name], list_iris
+                ):
                     if not self.quiet:
                         log.warning(f"{name} differs from the data model: {problem}")
         todo = [item for item in todo if item[0] not in entities]
@@ -242,18 +247,34 @@ def _todo(
         raise DataModelError(f"the data model has no class {only}")
     items: list[tuple[str, str, set[str]]] = []
     for prop in ontology.properties:
-        needs = (
-            {project.name(prop.object_type[1:])}
-            if prop.object_type.startswith(":")
-            else set()
-        )
+        needs = _local([prop.object_type], project)
         items.append((project.name(prop.name), "property", needs))
     for resource in ontology.resources:
-        needs = {ref(c.propname, project) for c in resource.cardinalities}
+        # A class needs its local properties and its local base classes.
+        # Names from knora-api and other ontologies exist already.
+        needs = _local([c.propname for c in resource.cardinalities], project)
+        needs |= _local(resource.supers, project)
         items.append((project.name(resource.name), "class", needs))
     if only is not None:
         items = [i for i in items if i[0] == project.name(only)]
     return items
+
+
+def _local(names: Iterable[str], project: Project) -> set[str]:
+    """The names that belong to the project ontology, as prefixed names."""
+    refs = (ref(name, project) for name in names)
+    return {name for name in refs if name.startswith(project.prefix)}
+
+
+def _bound_lists(entity: JsonLd) -> set[str]:
+    """The IRIs in the hlist attributes of a property. DSP can return one string."""
+    attributes = entity.get("salsah-gui:guiAttribute") or []
+    attributes = [attributes] if isinstance(attributes, str) else attributes
+    return {
+        a.removeprefix("hlist=").strip("<>")
+        for a in attributes
+        if a.startswith("hlist=")
+    }
 
 
 def _kind(restriction: JsonLd) -> str:
@@ -266,7 +287,11 @@ def _kind(restriction: JsonLd) -> str:
 
 
 def _drift(
-    project: Project, ontology: OntologyDef, name: str, entity: JsonLd
+    project: Project,
+    ontology: OntologyDef,
+    name: str,
+    entity: JsonLd,
+    list_iris: dict[str, str],
 ) -> list[str]:
     """How an existing property or class differs from the model."""
     local = name.removeprefix(project.prefix)
@@ -274,11 +299,17 @@ def _drift(
     if prop is not None:
         actual = (entity.get("knora-api:objectType") or {}).get("@id")
         expected = ref(prop.object_type, project)
-        return (
-            []
-            if actual == expected
-            else [f"object type is {actual}, the model has {expected}"]
-        )
+        problems = []
+        if actual != expected:
+            problems.append(f"object type is {actual}, the model has {expected}")
+        # A planned list has no IRI yet. A property that exists cannot name it.
+        wanted = list_iris.get(prop.gui_attributes.get("hlist", ""), "")
+        if wanted and not wanted.startswith(LIST_STUB):
+            bound = _bound_lists(entity)
+            if wanted not in bound:
+                found = ", ".join(sorted(bound)) or "none"
+                problems.append(f"the list is {found}, the model has {wanted}")
+        return problems
     resource = next(r for r in ontology.resources if r.name == local)
     parts = entity.get("rdfs:subClassOf") or []
     parts = [parts] if isinstance(parts, dict) else parts
@@ -286,7 +317,7 @@ def _drift(
     twins = {
         project.name(p.name) + "Value"
         for p in ontology.properties
-        if p.object_type.startswith(":")
+        if _local([p.object_type], project)
     }
     actual_cards = {
         part["owl:onProperty"]["@id"]: _kind(part)
@@ -305,10 +336,13 @@ def _drift(
     problems = [
         f"base class {s} is missing"
         for s in (ref(s, project) for s in resource.supers)
-        if s.startswith("knora-api:") and s not in supers
+        if s.startswith(("knora-api:", project.prefix)) and s not in supers
     ]
+    # Only the properties of the project ontology are compared.
     expected_cards = {
-        ref(c.propname, project): c.cardinality for c in resource.cardinalities
+        ref(c.propname, project): c.cardinality
+        for c in resource.cardinalities
+        if _local([c.propname], project)
     }
     for prop_name, kind in expected_cards.items():
         if prop_name not in actual_cards:

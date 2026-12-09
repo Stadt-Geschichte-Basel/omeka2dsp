@@ -266,6 +266,95 @@ def test_drifted_class_and_property_give_warnings_and_no_write(caplog):
     assert len(warnings(caplog)) == 4
 
 
+def model_with(tmp_path, change) -> datamodel.DataModel:
+    """The shipped model, with a change to its ontology."""
+    data = json.loads(MODEL_FILE.read_text(encoding="utf-8"))
+    change(data["project"]["ontologies"][0])
+    path = tmp_path / "model.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return datamodel.load(path)
+
+
+def test_a_link_property_with_the_prefixed_class_name_waits_for_its_class(tmp_path):
+    def change(onto):
+        for prop in onto["properties"]:
+            if prop["object"] == ":Parent":
+                prop["object"] = "SGB:Parent"
+
+    fake = FakeDsp()
+    model = model_with(tmp_path, change)
+    assert provision.run(PROD, model, client(fake), apply=True) == TOTAL
+
+
+def test_a_class_waits_for_its_local_base_class_and_drift_names_it(caplog, tmp_path):
+    def change(onto):
+        text = next(r for r in onto["resources"] if r["name"] == "Text")
+        text["super"] = [text["super"], ":Base"]
+        # The base class comes after the class that needs it.
+        onto["resources"].append(
+            {"name": "Base", "super": "Resource", "labels": {"en": "Base"}}
+        )
+
+    fake = FakeDsp()
+    model = model_with(tmp_path, change)
+    assert provision.run(PROD, model, client(fake), apply=True) == TOTAL + 1
+    assert fake.onto is not None
+    text = fake.onto["entities"]["SGB:Text"]
+    text["rdfs:subClassOf"] = [
+        p for p in text["rdfs:subClassOf"] if p.get("@id") != "SGB:Base"
+    ]
+    caplog.set_level(logging.INFO)
+    assert provision.run(PROD, model, client(fake), apply=True) == 0
+    assert warnings(caplog) == [
+        "SGB:Text differs from the data model: base class SGB:Base is missing"
+    ]
+
+
+def test_a_cardinality_on_a_built_in_property_is_no_need_and_no_drift(caplog, tmp_path):
+    def change(onto):
+        text = next(r for r in onto["resources"] if r["name"] == "Text")
+        text["cardinalities"].append(
+            {"propname": "knora-api:hasComment", "cardinality": "0-n", "gui_order": 99}
+        )
+
+    fake = FakeDsp()
+    model = model_with(tmp_path, change)
+    assert provision.run(PROD, model, client(fake), apply=True) == TOTAL
+    caplog.set_level(logging.INFO)
+    assert provision.run(PROD, model, client(fake), apply=True) == 0
+    assert warnings(caplog) == []
+
+
+def test_a_property_bound_to_another_list_gives_a_warning(caplog):
+    fake = FakeDsp()
+    seed(fake)
+    assert fake.onto is not None
+    prop = fake.onto["entities"]["SGB:hasLanguageList"]
+    iris = {item["name"]: iri for iri, item in fake.lists.items()}
+    right, wrong = iris["language"], iris["format"]
+    assert prop["salsah-gui:guiAttribute"] == [f"hlist=<{right}>"]
+    caplog.set_level(logging.INFO)
+    # DSP can return one attribute as a string. A correct binding gives no warning.
+    prop["salsah-gui:guiAttribute"] = f"hlist=<{right}>"
+    assert provision.run(PROD, MODEL, client(fake), apply=True) == 0
+    assert warnings(caplog) == []
+    prop["salsah-gui:guiAttribute"] = f"hlist=<{wrong}>"
+    before = copy.deepcopy(fake.onto["entities"])
+    assert provision.run(PROD, MODEL, client(fake), apply=True) == 0
+    assert fake.onto["entities"] == before
+    assert warnings(caplog) == [
+        f"SGB:hasLanguageList differs from the data model: the list is {wrong}, the model has {right}"
+    ]
+
+
+def test_a_planned_list_gives_no_binding_warning(caplog):
+    fake = FakeDsp()
+    seed(fake, lists=False)
+    caplog.set_level(logging.INFO)
+    provision.run(PROD, MODEL, client(fake), apply=False)
+    assert not any("the list is" in w for w in warnings(caplog))
+
+
 def test_users_and_groups_are_skipped_and_the_password_stays_out(caplog, tmp_path):
     caplog.set_level(logging.INFO)
     data = json.loads(MODEL_FILE.read_text(encoding="utf-8"))
