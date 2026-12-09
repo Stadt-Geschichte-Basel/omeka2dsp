@@ -336,6 +336,9 @@ class FakeDsp(BaseAdapter):
         object_type = entity["knora-api:objectType"]["@id"]
         if not self.known(object_type):
             return f"object class {object_type} does not exist"
+        for sup in entity.get("rdfs:subPropertyOf", []):
+            if not self.known(sup["@id"]):
+                return f"superproperty {sup['@id']} does not exist"
         attributes = entity.get("salsah-gui:guiAttribute", [])
         if object_type == "knora-api:ListValue":
             match = [re.fullmatch(r"hlist=<(.+)>", a) for a in attributes]

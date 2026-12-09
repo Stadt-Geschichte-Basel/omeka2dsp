@@ -247,7 +247,9 @@ def _todo(
         raise DataModelError(f"the data model has no class {only}")
     items: list[tuple[str, str, set[str]]] = []
     for prop in ontology.properties:
+        # A property needs its object class and its local superproperties.
         needs = _local([prop.object_type], project)
+        needs |= _local(prop.supers, project)
         items.append((project.name(prop.name), "property", needs))
     for resource in ontology.resources:
         # A class needs its local properties and its local base classes.

@@ -310,6 +310,19 @@ def test_a_class_waits_for_its_local_base_class_and_drift_names_it(caplog, tmp_p
     ]
 
 
+def test_a_property_waits_for_its_local_superproperty(tmp_path):
+    def change(onto):
+        template = next(p for p in onto["properties"] if p["name"] == "hasTitle")
+        base = {**template, "name": "hasBase"}
+        child = {**template, "name": "hasChild", "super": [":hasBase"]}
+        # The child comes before the base property that it needs.
+        onto["properties"] += [child, base]
+
+    fake = FakeDsp()
+    model = model_with(tmp_path, change)
+    assert provision.run(PROD, model, client(fake), apply=True) == TOTAL + 2
+
+
 def test_a_cardinality_on_a_built_in_property_is_no_need_and_no_drift(caplog, tmp_path):
     def change(onto):
         text = next(r for r in onto["resources"] if r["name"] == "Text")
