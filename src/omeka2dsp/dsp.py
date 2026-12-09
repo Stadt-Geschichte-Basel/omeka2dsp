@@ -148,12 +148,6 @@ class Dsp:
         path = f"/v2/ontologies/allentities/{quote(project.ontology_iri)}"
         return self._send("GET", path).json()
 
-    def ontology_metadata(self, project: Project) -> JsonLd:
-        return self._send("GET", f"/v2/ontologies/metadata/{quote(project.iri)}").json()
-
-    def create_class(self, body: JsonLd) -> JsonLd:
-        return self._send("POST", "/v2/ontologies/classes", json=body).json()
-
     def find(
         self, project: Project, resource_class: str, identifier: str
     ) -> str | None:

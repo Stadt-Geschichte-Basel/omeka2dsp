@@ -1,17 +1,17 @@
 """The omeka2dsp command."""
 
-import json
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from pydantic import ValidationError
 
-from omeka2dsp import datamodel, payload
+from omeka2dsp import datamodel
 from omeka2dsp.datamodel import DataModelError
 from omeka2dsp.dsp import Dsp, DspError, retry_session
-from omeka2dsp.provision import ProvisionError
+from omeka2dsp.provision import ProvisionError, provision_class
 from omeka2dsp.provision import run as run_provision
 from omeka2dsp.settings import Settings
 from omeka2dsp.sync import Options, Selection, run
@@ -43,6 +43,15 @@ def _log_to(log_file: Path) -> None:
         handlers=[logging.StreamHandler(), logging.FileHandler(log_file, mode="w")],
         force=True,
     )
+
+
+def _stop_on_error(action: Callable[[], object]) -> None:
+    """Run the action. Log a failure with its message and exit with code 1."""
+    try:
+        action()
+    except (DataModelError, ProvisionError, DspError) as error:
+        log.error(str(error))
+        raise typer.Exit(1) from None
 
 
 def read_ids(ids: list[str] | None, ids_file: Path | None) -> frozenset[str] | None:
@@ -120,34 +129,35 @@ def provision(
     """
     _log_to(log_file)
     settings = _settings()
-    try:
-        data = datamodel.load(model)
-        dsp = Dsp.login(settings, retry_session(settings))
-        run_provision(settings, data, dsp, apply)
-    except (DataModelError, ProvisionError, DspError) as error:
-        log.error(str(error))
-        raise typer.Exit(1) from None
+    _stop_on_error(
+        lambda: run_provision(
+            settings,
+            datamodel.load(model),
+            Dsp.login(settings, retry_session(settings)),
+            apply,
+        )
+    )
 
 
 @app.command("add-text-class")
 def add_text_class(
     apply: Annotated[bool, typer.Option(help="Send the request.")] = False,
     model: Annotated[Path, typer.Option(help="The DSP data model file.")] = Path(
-        "data/data_model_dasch.json"
+        MODEL_FILE
     ),
 ) -> None:
-    """Add the Text class of the data model to the DSP ontology.
+    """Create the Text class of the data model. Alias of the class step of provision.
 
-    This needs a DSP user with project-admin rights.
+    A dry run logs the request. This needs a DSP user with project-admin rights.
     """
     logging.basicConfig(level=logging.INFO, format=LOG_FORMAT, force=True)
     settings = _settings()
-    dsp = Dsp.login(settings, retry_session(settings))
-    project = dsp.project()
-    last_modified = dsp.ontology_metadata(project)["knora-api:lastModificationDate"]
-    body = payload.resource_class(datamodel.load(model), project, "Text", last_modified)
-    if not apply:
-        typer.echo(json.dumps(body, indent=2, ensure_ascii=False))
-        typer.echo("Dry run. Use --apply to create the class.")
-        return
-    typer.echo(json.dumps(dsp.create_class(body), ensure_ascii=False)[:1000])
+    _stop_on_error(
+        lambda: provision_class(
+            settings,
+            datamodel.load(model),
+            Dsp.login(settings, retry_session(settings)),
+            "Text",
+            apply,
+        )
+    )

@@ -306,7 +306,7 @@ def test_captured_dsp_lists_parse_and_unmatched_roots_give_a_warning(
     assert "node type/type_interactive_resource" in lines
 
 
-def run_cli(monkeypatch, tmp_path, fake: FakeDsp, *args: str):
+def setup_cli(monkeypatch, tmp_path, fake: FakeDsp) -> None:
     monkeypatch.chdir(tmp_path)
     for name, value in {
         "API_HOST": "https://api.test.com",
@@ -319,6 +319,10 @@ def run_cli(monkeypatch, tmp_path, fake: FakeDsp, *args: str):
     http = requests.Session()
     http.mount("https://", fake)
     monkeypatch.setattr(cli, "retry_session", lambda settings: http)
+
+
+def run_cli(monkeypatch, tmp_path, fake: FakeDsp, *args: str):
+    setup_cli(monkeypatch, tmp_path, fake)
     return CliRunner().invoke(
         app, ["provision", "--model", str(MODEL_FILE), "--log-file", "p.log", *args]
     )
@@ -378,3 +382,38 @@ def test_cli_model_error_stops_before_network(monkeypatch, tmp_path):
     result = CliRunner().invoke(app, ["provision", "--model", str(bad)])
     assert result.exit_code == 1
     assert "project.colour: unknown key" in result.output
+
+
+def run_alias(monkeypatch, tmp_path, fake: FakeDsp, *args: str):
+    run_cli(monkeypatch, tmp_path, fake)  # sets the environment and the fake
+    return CliRunner().invoke(
+        app, ["add-text-class", "--model", str(MODEL_FILE), *args]
+    )
+
+
+def test_add_text_class_is_the_class_step_of_provision(monkeypatch, tmp_path):
+    fake = FakeDsp()
+    seed(fake, skip_entities=frozenset({"SGB:Text"}))
+    dry = run_alias(monkeypatch, tmp_path, fake)
+    assert dry.exit_code == 0
+    assert "PLAN POST /v2/ontologies/classes class SGB:Text" in dry.output
+    assert fake.writes() == []
+    applied = run_alias(monkeypatch, tmp_path, fake, "--apply")
+    assert applied.exit_code == 0
+    [write] = fake.writes()
+    assert write["body"]["@graph"][0]["@id"] == "SGB:Text"
+    # The class exists now: a second run sends nothing.
+    run_alias(monkeypatch, tmp_path, fake, "--apply")
+    assert len(fake.writes()) == 1
+
+
+def test_add_text_class_needs_the_project_and_the_properties(monkeypatch, tmp_path):
+    result = run_alias(monkeypatch, tmp_path, FakeDsp(), "--apply")
+    assert result.exit_code == 1
+    assert "Run provision first." in result.output
+    fake = FakeDsp()
+    seed(fake, skip_entities=frozenset({"SGB:Text", "SGB:hasTitle"}))
+    result = run_alias(monkeypatch, tmp_path, fake, "--apply")
+    assert result.exit_code == 1
+    assert "SGB:Text" in result.output
+    assert fake.writes() == []
