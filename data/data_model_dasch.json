@@ -45,30 +45,7 @@
 			"Zeitachse"
 		],
 		"groups": [],
-		"users": [
-			{
-				"username": "mtwente",
-				"email": "moritz.twente@unibas.ch",
-				"givenName": "Moritz",
-				"familyName": "Twente",
-				"password": "",
-				"lang": "de",
-				"groups": [],
-				"projects": ["sgb:admin"],
-				"status": true
-			},
-			{
-				"username": "mmaehr",
-				"email": "moritz.maehr@unibas.ch",
-				"givenName": "Moritz",
-				"familyName": "Mähr",
-				"password": "",
-				"lang": "de",
-				"groups": [],
-				"projects": ["sgb:admin"],
-				"status": true
-			}
-		],
+		"users": [],
 		"lists": [
 			{
 				"name": "language",
