@@ -1,7 +1,8 @@
 # omeka2dsp
 
-omeka2dsp copies the research data of [Stadt.Geschichte.Basel (SGB)](https://stadtgeschichtebasel.ch/) from Omeka S to the [DaSCH Service Platform (DSP)](https://www.dasch.swiss/) for long-term preservation.
-It creates new records, changes records that are different, and uploads the media files.
+omeka2dsp migrated the research data of [Stadt.Geschichte.Basel (SGB)](https://stadtgeschichtebasel.ch/) from Omeka S to the [DaSCH Service Platform (DSP)](https://www.dasch.swiss/) for long-term preservation.
+The production migration finished on 11 December 2026. See the [production run](docs/full-run/index.qmd#production-run) for the results.
+This repository preserves the migration software, data model, and workflow.
 
 [![Code license](https://img.shields.io/github/license/Stadt-Geschichte-Basel/omeka2dsp.svg)](LICENSE.md)
 [![GitHub issues](https://img.shields.io/github/issues/Stadt-Geschichte-Basel/omeka2dsp.svg)](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues)
@@ -43,7 +44,7 @@ If a required value is missing, the command stops before it connects to a server
 | -------------------- | -------- | ----------------------------- | ----------------------------------------------------------------- |
 | `API_HOST`           | yes      |                               | DSP API, for example `https://api.dasch.swiss`.                   |
 | `INGEST_HOST`        | yes      |                               | DSP ingest service, for example `https://ingest.dasch.swiss`.     |
-| `PROJECT_SHORT_CODE` | yes      |                               | DSP project short code, for example `4001`.                       |
+| `PROJECT_SHORT_CODE` | yes      |                               | DSP project short code, for example `0856`.                       |
 | `DSP_USER`           | yes      |                               | DSP user email.                                                   |
 | `DSP_PWD`            | yes      |                               | DSP password.                                                     |
 | `ONTOLOGY_NAME`      | no       | `SGB`                         | Name of the project ontology on DSP.                              |

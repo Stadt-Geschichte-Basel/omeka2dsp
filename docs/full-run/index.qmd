@@ -106,6 +106,26 @@ Read them with `GET /admin/permissions/doap/{projectIri}`. This needs project ad
 A second full run is safe. It creates only the records that are missing and changes only the values that are different.
 To ingest the files that failed, run `sync` again with `--ids-file` and the item identifiers.
 
+## Production run
+
+On 11 December 2026, the sync copied Omeka item set `10780` to DaSCH project `0856`.
+Provision read back the lists and ontology and found no missing parts.
+
+| Result                        | Count |
+| ----------------------------- | ----: |
+| Item records                  | 1,323 |
+| Media records                 | 1,539 |
+| File ingests                  | 1,272 |
+| Media records with no file    |   267 |
+| Records in the verify dry run | 2,862 |
+
+The verify dry run found no changes to make.
+The production log records no ingest failures. The TIFF for `m93327` ingested successfully.
+The source for `m13173` was empty. The sync copied its metadata.
+The sync applied restricted file permissions to 31 media records.
+
+See [issue #47](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/47) for the migration record.
+
 ## Run time
 
 The test run of 2026-11-26 synced 1261 items and 1461 media with one worker.
@@ -116,7 +136,7 @@ Most of the time goes to the file ingest: DSP converts each image to JPEG 2000 b
 ## Known DSP ingest errors
 
 These errors come from Sipi, the image server of DSP. The sync logs them as `file transfer failed` and continues with the next record.
-Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) tracks them with DaSCH.
+Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) records these failures from the test runs.
 
 | Log text                                     | Step           | Meaning                                               | Files on 2026-11-26 |
 | -------------------------------------------- | -------------- | ----------------------------------------------------- | ------------------- |
