@@ -161,3 +161,5 @@ Report security problems as [SECURITY.md](SECURITY.md) tells you.
 
 - Code: GNU Affero General Public License v3.0. See [LICENSE.md](LICENSE.md).
 - Data: Creative Commons Attribution 4.0 International. See [LICENSE-CCBY.md](LICENSE-CCBY.md).
+
+Stadt.Geschichte.Basel holds a licence for the use of Euclid Circular B in this project. The font files are retained in the project's repositories, releases and archival artefacts to preserve the original presentation. The fonts are proprietary and are not covered by the code or content licences. The project licence does not transfer to recipients. Anyone reusing the project with these fonts must obtain their own appropriate licence from [Swiss Typefaces](https://www.swisstypefaces.com/fonts/euclid/).
