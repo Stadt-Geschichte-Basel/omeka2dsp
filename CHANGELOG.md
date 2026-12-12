@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/compare/...HEAD)
+## [1.0.0-rc.1] - 2026-12-12
 
 ### Bug Fixes
 
@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Clean up documentation structure and fix CI link checking issues (#2)
 - Remove subject leftovers from fixtures and data model docs (#33)
-- Add the provision step to the full run
+- Prepare the migration archive (#54)
 
 ### Features
 
@@ -30,20 +30,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add missing list nodes for language, license, type and format (#39)
 - Preserve private originals with restricted file permissions (#41)
 - Sync items in parallel worker threads (#42)
-- Parse the data model file with pydantic
-- Add DSP calls and request bodies for provisioning
-- Add the provision command
+- [**breaking**] Add the provision command
 
 ### Miscellaneous Tasks
 
 - Clean up the repository and sync the docs (#43)
+- Bump cross-spawn (#52)
 
 ### Refactor
 
 - Remove dead code, unused deps, and duplication (#17)
 - [**breaking**] Simplify omeka2dsp into a typed package (#24)
 - [**breaking**] Use omeka-s-client for Omeka access (#25)
-- Make add-text-class use the provision class step
 
 ### Ci
 

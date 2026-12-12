@@ -17,6 +17,8 @@ authors:
     given-names: Moritz
     orcid: https://orcid.org/0009-0005-7187-9774
     affiliation: Universität Basel
+version: 1.0.0-rc.1
+date-released: 2026-12-12
 repository-code: https://github.com/Stadt-Geschichte-Basel/omeka2dsp
 url: https://dokumentation.stadtgeschichtebasel.ch/products/coding/omeka2dsp/
 license: AGPL-3.0-or-later
