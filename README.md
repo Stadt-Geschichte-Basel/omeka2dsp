@@ -7,6 +7,9 @@ This repository preserves the migration software, data model, and workflow.
 [![Code license](https://img.shields.io/github/license/Stadt-Geschichte-Basel/omeka2dsp.svg)](LICENSE.md)
 [![GitHub issues](https://img.shields.io/github/issues/Stadt-Geschichte-Basel/omeka2dsp.svg)](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues)
 
+[![DOI](https://zenodo.org/badge/1001454961.svg)](https://doi.org/10.5281/zenodo.25120570)
+[![Software Heritage](https://archive.softwareheritage.org/badge/origin/https://github.com/Stadt-Geschichte-Basel/omeka2dsp/)](https://archive.softwareheritage.org/browse/origin/?origin_url=https://github.com/Stadt-Geschichte-Basel/omeka2dsp)
+
 ```mermaid
 graph LR
   model[Data model file] --> provision[omeka2dsp provision]
@@ -151,6 +154,12 @@ CI runs the same four checks.
 Use [GitHub Issues](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues) for bugs, bad data, and requests.
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request.
 Report security problems as [SECURITY.md](SECURITY.md) tells you.
+
+## Citation
+
+Cite the software as [CITATION.cff](CITATION.cff) states.
+Use the Concept DOI [10.5281/zenodo.25120570](https://doi.org/10.5281/zenodo.25120570) for general references. It always resolves to the latest version.
+Use the version DOI of a release to cite one exact state.
 
 ## Authors
 

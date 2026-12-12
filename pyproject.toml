@@ -1,6 +1,6 @@
 [project]
 name = "omeka2dsp"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Pipeline and data model for migrating Stadt.Geschichte.Basel data from Omeka S to DaSCH Service Platform"
 readme = "README.md"
 authors = [
