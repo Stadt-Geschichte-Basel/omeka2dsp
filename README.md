@@ -1,7 +1,7 @@
 # omeka2dsp
 
 omeka2dsp migrated the research data of [Stadt.Geschichte.Basel (SGB)](https://stadtgeschichtebasel.ch/) from Omeka S to the [DaSCH Service Platform (DSP)](https://www.dasch.swiss/) for long-term preservation.
-The production migration finished on 11 December 2026. See the [production run](docs/full-run/index.qmd#production-run) for the results.
+The production migration finished on 11 December 2026. See the [production run](https://dokumentation.stadtgeschichtebasel.ch/omeka2dsp/docs/full-run/#production-run) for the results.
 This repository preserves the migration software, data model, and workflow.
 
 [![Code license](https://img.shields.io/github/license/Stadt-Geschichte-Basel/omeka2dsp.svg)](LICENSE.md)

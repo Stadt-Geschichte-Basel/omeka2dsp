@@ -59,7 +59,7 @@ Each write request needs rights on DSP. Read requests need no rights.
 
 `provision` logs this table at the start of each run.
 If DSP answers 403, `provision` stops at this step. The log names the step and the rights. The earlier steps stay in place.
-If the project does not exist and the user is not System Admin, the message says: "Ask DaSCH to create project <code>."
+If the project does not exist and the user is not System Admin, the message says: "Ask DaSCH to create project `<code>`."
 Run `provision` again after DaSCH gives the rights.
 
 ### Default permissions of the project
