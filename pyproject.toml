@@ -1,6 +1,6 @@
 [project]
 name = "omeka2dsp"
-version = "1.0.0rc1"
+version = "1.0.0"
 description = "Pipeline and data model for migrating Stadt.Geschichte.Basel data from Omeka S to DaSCH Service Platform"
 readme = "README.md"
 authors = [
@@ -8,7 +8,7 @@ authors = [
 ]
 license = "AGPL-3.0-or-later"
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.15",
