@@ -26,7 +26,9 @@ Run it first on the DSP test server (RDU). Run it on production only after the t
 Run it again after you change the data model file.
 
 1. Check the settings `API_HOST`, `PROJECT_SHORT_CODE`, `DSP_USER`, and `DSP_PWD` in `.env`.
+
 2. If DSP has no project with this short code, ask DaSCH to create it. Ask DaSCH to make `DSP_USER` project admin.
+
 3. Do a dry run. It logs each planned request and writes nothing.
 
    ```bash
@@ -34,6 +36,7 @@ Run it again after you change the data model file.
    ```
 
 4. Read the log. Look for the lines with `WARNING`.
+
 5. Apply the requests.
 
    ```bash
@@ -59,7 +62,7 @@ Each write request needs rights on DSP. Read requests need no rights.
 
 `provision` logs this table at the start of each run.
 If DSP answers 403, `provision` stops at this step. The log names the step and the rights. The earlier steps stay in place.
-If the project does not exist and the user is not System Admin, the message says: "Ask DaSCH to create project <code>."
+If the project does not exist and the user is not System Admin, the message says: "Ask DaSCH to create project `<code>`."
 Run `provision` again after DaSCH gives the rights.
 
 ### Default permissions of the project
@@ -81,8 +84,11 @@ Read them with `GET /admin/permissions/doap/{projectIri}`. This needs project ad
 
 1. Make a fresh snapshot with [sgb-data-validator](https://github.com/Stadt-Geschichte-Basel/sgb-data-validator) (`sgb download`, `sgb transform`).
    The snapshot contains the private items. The Omeka keys in `.env` can miss private items.
+
 2. Set `INGEST_TIMEOUT="3600"` in `.env`. Some files have several GB.
+
 3. Do a dry run. Check the log for errors before you continue.
+
    ```bash
    uv run omeka2dsp sync --snapshot SNAPSHOT_DIR --dry-run --log-file 1-dry-run.log
    ```
@@ -106,6 +112,26 @@ Read them with `GET /admin/permissions/doap/{projectIri}`. This needs project ad
 A second full run is safe. It creates only the records that are missing and changes only the values that are different.
 To ingest the files that failed, run `sync` again with `--ids-file` and the item identifiers.
 
+## Production run
+
+On 11 December 2026, the sync copied Omeka item set `10780` to DaSCH project `0856`.
+Provision read back the lists and ontology and found no missing parts.
+
+| Result                        | Count |
+| ----------------------------- | ----: |
+| Item records                  | 1,323 |
+| Media records                 | 1,539 |
+| File ingests                  | 1,272 |
+| Media records with no file    |   267 |
+| Records in the verify dry run | 2,862 |
+
+The verify dry run found no changes to make.
+The production log records no ingest failures. The TIFF for `m93327` ingested successfully.
+The source for `m13173` was empty. The sync copied its metadata.
+The sync applied restricted file permissions to 31 media records.
+
+See [issue #47](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/47) for the migration record.
+
 ## Run time
 
 The test run of 2026-11-26 synced 1261 items and 1461 media with one worker.
@@ -116,7 +142,7 @@ Most of the time goes to the file ingest: DSP converts each image to JPEG 2000 b
 ## Known DSP ingest errors
 
 These errors come from Sipi, the image server of DSP. The sync logs them as `file transfer failed` and continues with the next record.
-Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) tracks them with DaSCH.
+Issue [#30](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues/30) records these failures from the test runs.
 
 | Log text                                     | Step           | Meaning                                               | Files on 2026-11-26 |
 | -------------------------------------------- | -------------- | ----------------------------------------------------- | ------------------- |

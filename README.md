@@ -1,7 +1,8 @@
 # omeka2dsp
 
-omeka2dsp copies the research data of [Stadt.Geschichte.Basel (SGB)](https://stadtgeschichtebasel.ch/) from Omeka S to the [DaSCH Service Platform (DSP)](https://www.dasch.swiss/) for long-term preservation.
-It creates new records, changes records that are different, and uploads the media files.
+omeka2dsp migrated the research data of [Stadt.Geschichte.Basel (SGB)](https://stadtgeschichtebasel.ch/) from Omeka S to the [DaSCH Service Platform (DSP)](https://www.dasch.swiss/) for long-term preservation.
+The production migration finished on 11 December 2026. See the [production run](https://dokumentation.stadtgeschichtebasel.ch/omeka2dsp/docs/full-run/#production-run) for the results.
+This repository preserves the migration software, data model, and workflow.
 
 [![Code license](https://img.shields.io/github/license/Stadt-Geschichte-Basel/omeka2dsp.svg)](LICENSE.md)
 [![GitHub issues](https://img.shields.io/github/issues/Stadt-Geschichte-Basel/omeka2dsp.svg)](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues)
@@ -43,7 +44,7 @@ If a required value is missing, the command stops before it connects to a server
 | -------------------- | -------- | ----------------------------- | ----------------------------------------------------------------- |
 | `API_HOST`           | yes      |                               | DSP API, for example `https://api.dasch.swiss`.                   |
 | `INGEST_HOST`        | yes      |                               | DSP ingest service, for example `https://ingest.dasch.swiss`.     |
-| `PROJECT_SHORT_CODE` | yes      |                               | DSP project short code, for example `4001`.                       |
+| `PROJECT_SHORT_CODE` | yes      |                               | DSP project short code, for example `0856`.                       |
 | `DSP_USER`           | yes      |                               | DSP user email.                                                   |
 | `DSP_PWD`            | yes      |                               | DSP password.                                                     |
 | `ONTOLOGY_NAME`      | no       | `SGB`                         | Name of the project ontology on DSP.                              |
@@ -160,3 +161,5 @@ Report security problems as [SECURITY.md](SECURITY.md) tells you.
 
 - Code: GNU Affero General Public License v3.0. See [LICENSE.md](LICENSE.md).
 - Data: Creative Commons Attribution 4.0 International. See [LICENSE-CCBY.md](LICENSE-CCBY.md).
+
+Stadt.Geschichte.Basel holds a licence for the use of Euclid Circular B in this project. The font files are retained in the project's repositories, releases and archival artefacts to preserve the original presentation. The fonts are proprietary and are not covered by the code or content licences. The project licence does not transfer to recipients. Anyone reusing the project with these fonts must obtain their own appropriate licence from [Swiss Typefaces](https://www.swisstypefaces.com/fonts/euclid/).
