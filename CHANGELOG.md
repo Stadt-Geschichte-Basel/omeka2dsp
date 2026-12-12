@@ -20,8 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 
-- Record the results of the production migration to DaSCH.
-
 - Clean up documentation structure and fix CI link checking issues (#2)
 - Remove subject leftovers from fixtures and data model docs (#33)
 - Add the provision step to the full run
