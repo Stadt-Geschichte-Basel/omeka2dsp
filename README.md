@@ -22,7 +22,7 @@ graph LR
 
 ## Archive and reuse
 
-The project closes on 31 December 2026. This repository is a read-only archive.
+The project closed on 31 December 2026. This repository is a read-only archive.
 There is no maintenance or support.
 
 - **Final release:** v1.0.0, Concept DOI [10.5281/zenodo.25120570](https://doi.org/10.5281/zenodo.25120570). Later documentation commits on `main` do not change the release.
