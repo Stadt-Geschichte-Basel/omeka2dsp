@@ -1,7 +1,8 @@
 # omeka2dsp
 
-omeka2dsp migrated the research data of [Stadt.Geschichte.Basel (SGB)](https://stadtgeschichtebasel.ch/) from Omeka S to the [DaSCH Service Platform (DSP)](https://www.dasch.swiss/) for long-term preservation.
-The production migration finished on 11 December 2026. See the [production run](https://dokumentation.stadtgeschichtebasel.ch/omeka2dsp/docs/full-run/#production-run) for the results.
+omeka2dsp is a historical migration tool. It migrated the research data of [Stadt.Geschichte.Basel (SGB)](https://stadtgeschichtebasel.ch/) from Omeka S to the [DaSCH Service Platform (DSP)](https://www.dasch.swiss/) for long-term preservation.
+The production migration to DSP is complete. It finished on 11 December 2026. See the [production run](https://dokumentation.stadtgeschichtebasel.ch/omeka2dsp/docs/full-run/#production-run) for the results.
+No further production migration is required.
 This repository preserves the migration software, data model, and workflow.
 
 [![Code license](https://img.shields.io/github/license/Stadt-Geschichte-Basel/omeka2dsp.svg)](LICENSE.md)
@@ -18,6 +19,20 @@ graph LR
   sync --> dsp
   sync --> ingest[DSP ingest]
 ```
+
+## Archive and reuse
+
+The project closes on 31 December 2026. This repository is a read-only archive.
+There is no maintenance or support.
+
+- **Final release:** v1.0.0, Concept DOI [10.5281/zenodo.25120570](https://doi.org/10.5281/zenodo.25120570). Later documentation commits on `main` do not change the release.
+- **Obtain:** Download the v1.0.0 release from GitHub or Zenodo. You can fork the repository under the licences below.
+- **Cite:** Use [CITATION.cff](CITATION.cff).
+- **Install and use:** See [Setup](#setup), [Commands](#commands), and [Usage](#usage).
+- **Dependencies:** You need your own Omeka S and DSP instances and your own credentials. uv installs the Python dependencies.
+- **Known limits:** Three records (for example `dataset100359`) have Omeka values without a DSP value because of field mapping. See [issue 213](https://github.com/Stadt-Geschichte-Basel/stadtgeschichtebasel.ch/issues/213).
+- **Accessibility:** Read the [accessibility statement](https://github.com/Stadt-Geschichte-Basel/.github/blob/main/ACCESSIBILITY.md).
+- **Contact:** info@stadtgeschichtebasel.ch works until the end of 2031. There is no guarantee of a response.
 
 ## Documentation
 
@@ -62,6 +77,9 @@ If a required value is missing, the command stops before it connects to a server
 | `SYNC_WORKERS`       | no       | `4`                           | Items that sync at the same time. `1` syncs one item at a time.   |
 
 ## Commands
+
+This section is a historical reference. Do not run these commands against the production DSP project.
+To reuse the software, use your own Omeka S and DSP instances.
 
 | Command                    | Effect                                                                                            |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -151,9 +169,8 @@ CI runs the same four checks.
 
 ## Support and contributions
 
-Use [GitHub Issues](https://github.com/Stadt-Geschichte-Basel/omeka2dsp/issues) for bugs, bad data, and requests.
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request.
-Report security problems as [SECURITY.md](SECURITY.md) tells you.
+There is no maintenance or support. The project does not review issues or pull requests.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## Citation
 
@@ -168,7 +185,7 @@ Use the version DOI of a release to cite one exact state.
 
 ## License
 
-- Code: GNU Affero General Public License v3.0. See [LICENSE.md](LICENSE.md).
+- Code: GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later). See [LICENSE.md](LICENSE.md).
 - Data: Creative Commons Attribution 4.0 International. See [LICENSE-CCBY.md](LICENSE-CCBY.md).
 
 Stadt.Geschichte.Basel holds a licence for the use of Euclid Circular B in this project. The font files are retained in the project's repositories, releases and archival artefacts to preserve the original presentation. The fonts are proprietary and are not covered by the code or content licences. The project licence does not transfer to recipients. Anyone reusing the project with these fonts must obtain their own appropriate licence from [Swiss Typefaces](https://www.swisstypefaces.com/fonts/euclid/).
